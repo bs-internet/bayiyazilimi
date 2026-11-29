@@ -22,7 +22,7 @@ export function AppFooter() {
                 >
                     Bayi Yazılımı
                 </a>
-                {' · © Bülent Sakarya'}
+                {' · © BS İnternet Hizmetleri'}
             </span>
         </footer>
     );

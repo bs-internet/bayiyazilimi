@@ -2,7 +2,7 @@ import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
 /**
- * Lisans atfı: "Bayi Yazılımı altyapısıyla çalışır · © Bülent Sakarya".
+ * Lisans atfı: "Bayi Yazılımı altyapısıyla çalışır · © BS İnternet Hizmetleri".
  *
  * AGPLv3 madde 7(b) ek koşulu gereği giriş ekranında görünür kalmalıdır;
  * kaldırılamaz ve gizlenemez (bkz. EK-KOSULLAR.md). Yönetim panelindeki atıf
@@ -19,7 +19,7 @@ export function PoweredBy({ className }: { className?: string }) {
             >
                 {t('Bayi Yazılımı altyapısıyla çalışır')}
             </a>
-            {' · © Bülent Sakarya'}
+            {' · © BS İnternet Hizmetleri'}
         </p>
     );
 }

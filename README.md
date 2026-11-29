@@ -182,7 +182,7 @@ Güvenlik açıklarını herkese açık issue olarak yazmayın. GitHub'da bu dep
 - Ücretsiz kullanabilir, kendi sunucunuza kurabilir, değiştirebilir ve değiştirilmiş sürümü
   satabilirsiniz. Değiştirilmiş sürümü dağıtan ya da internet üzerinden hizmet olarak sunan,
   kaynak kodunu da kullanıcılarına vermek zorundadır.
-- Giriş ekranındaki ve yönetim panelindeki "Bayi Yazılımı altyapısıyla çalışır · © Bülent Sakarya"
+- Giriş ekranındaki ve yönetim panelindeki "Bayi Yazılımı altyapısıyla çalışır · © BS İnternet Hizmetleri"
   atfı kaldırılamaz. Değiştirilmiş sürüm "Bayi Yazılımı" adıyla ürün olarak sunulamaz.
 - Eklenti sistemiyle yazılıp ayrı paket olarak dağıtılan eklentiler AGPL'ye bağlı değildir;
   dilediğiniz lisansla dağıtabilir ve satabilirsiniz.

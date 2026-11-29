@@ -256,7 +256,7 @@ Favicon yalnız kenar çubuğunda kullanılır, diğer her yerde normal logo.
 
 **Atıf silinmez:** [PoweredBy](resources/js/components/powered-by.tsx) giriş ekranında ve kurulum
 sihirbazında, [AppFooter](resources/js/components/panel/app-footer.tsx) panelde
-"Bayi Yazılımı v{sürüm}" ve "Bayi Yazılımı · © Bülent Sakarya" gösterir. EK-KOSULLAR.md
+"Bayi Yazılımı v{sürüm}" ve "Bayi Yazılımı · © BS İnternet Hizmetleri" gösterir. EK-KOSULLAR.md
 madde 1 gereğidir; müşterinin markası bunun yerine geçmez.
 
 ### Ayarlar, medya, etkinlik kaydı

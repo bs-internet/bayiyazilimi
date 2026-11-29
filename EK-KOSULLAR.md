@@ -15,7 +15,7 @@ Programın ve Programdan türetilen her çalışmanın kullanıcı arayüzünde,
 **giriş ekranında** ve **yönetim panelinde**, aşağıdaki atıf görünür ve okunabilir
 biçimde korunmalıdır:
 
-> Bayi Yazılımı altyapısıyla çalışır · © Bülent Sakarya
+> Bayi Yazılımı altyapısıyla çalışır · © BS İnternet Hizmetleri
 
 Atıf, <https://bayiyazilimi.com> adresine ya da Programın kaynak kodu deposuna
 bağlantı vermelidir. Atıf kaldırılamaz, gizlenemez ve anlamı değiştirilemez.
@@ -73,8 +73,8 @@ apply to every copy and every modified version of the Program.
 1. **Attribution (section 7(b)).** The user interface of the Program and of every
    work based on it must preserve, visibly and legibly, at least on the **login
    screen** and in the **administration panel**, the attribution
-   "Bayi Yazılımı altyapısıyla çalışır · © Bülent Sakarya" ("Powered by Bayi
-   Yazılımı · © Bülent Sakarya"), linking to <https://bayiyazilimi.com> or to the
+   "Bayi Yazılımı altyapısıyla çalışır · © BS İnternet Hizmetleri" ("Powered by Bayi
+   Yazılımı · © BS İnternet Hizmetleri"), linking to <https://bayiyazilimi.com> or to the
    Program's source repository. It may not be removed, hidden or altered in
    meaning. A derived work may use its own name and logo in addition.
 2. **No misrepresentation of origin (section 7(c)).** The origin of the Program or
