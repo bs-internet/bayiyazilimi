@@ -189,8 +189,8 @@ it('lists active contracts in the dealer panel', function () {
         ->assertInertia(fn (Assert $page) => $page
             ->component('app/shop/contracts/show')
             ->where('contract.content', '<p>Metin</p>')
-            ->where('items.1.title', 'Garanti Şartları')
-            ->has('items', 2));
+            // İç menü: menü kaydında Sözleşmeler öğesinin alt öğeleri.
+            ->where('navigation', fn ($groups) => collect(contractMenu($groups))->pluck('title')->all() === ['Satış Sözleşmesi', 'Garanti Şartları']));
 
     $this->actingAs($this->member)->get(route('app.shop.contracts.show', $hidden->slug))->assertNotFound();
 });
@@ -198,5 +198,15 @@ it('lists active contracts in the dealer panel', function () {
 it('shows an empty contract list when nothing is active', function () {
     $this->actingAs($this->member)->get(route('app.shop.contracts.index'))
         ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->where('contract', null)->where('items', []));
+        ->assertInertia(fn (Assert $page) => $page->where('contract', null)->where('navigation', fn ($groups) => contractMenu($groups) === []));
 });
+
+/**
+ * Bayi panelindeki Sözleşmeler menü öğesinin alt öğeleri.
+ *
+ * @return array<int, array<string, mixed>>
+ */
+function contractMenu(mixed $groups): array
+{
+    return collect($groups)->flatMap(fn ($group) => $group['items'])->firstWhere('key', 'app.shop.contracts.index')['items'] ?? [];
+}

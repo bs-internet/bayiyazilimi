@@ -60,3 +60,19 @@ test('a child with an existing key replaces it, and a missing parent is ignored'
         ->and($children->first()['title'])->toBe('Yeni')
         ->and(json_encode(menuItems()))->not->toContain('test.orphan');
 });
+
+test('a hidden section stays in the navigation for its inner menu but out of the sidebar', function () {
+    hooks()->action('panel.menu.register', function (MenuRegistry $menu): void {
+        $menu->group('panel', 'test', 'Test');
+        $menu->add('panel', 'test', ['key' => 'test.profile', 'title' => 'Profil', 'href' => '/p', 'sidebar' => false, 'items' => [
+            ['key' => 'test.profile.edit', 'title' => 'Bilgilerim', 'href' => '/p'],
+        ]]);
+        $menu->add('panel', 'test', ['key' => 'test.visible', 'title' => 'Görünür', 'href' => '/v']);
+    });
+
+    $items = menuItems();
+
+    expect($items->firstWhere('key', 'test.profile')['sidebar'])->toBeFalse()
+        ->and($items->firstWhere('key', 'test.profile')['items'][0]['key'])->toBe('test.profile.edit')
+        ->and($items->firstWhere('key', 'test.visible')['sidebar'])->toBeTrue();
+});

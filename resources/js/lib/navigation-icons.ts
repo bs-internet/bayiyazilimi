@@ -1,4 +1,5 @@
 import {
+    Banknote,
     Activity,
     Archive,
     Blocks,
@@ -54,6 +55,7 @@ import type { LucideIcon } from 'lucide-react';
  */
 export const navigationIcons: Record<string, LucideIcon> = {
     activity: Activity,
+    banknote: Banknote,
     archive: Archive,
     blocks: Blocks,
     palette: Palette,

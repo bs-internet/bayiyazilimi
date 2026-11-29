@@ -51,6 +51,14 @@ export function NavMain({
     const { state, isMobile } = useSidebar();
     const isCollapsed = state === 'collapsed' && !isMobile;
 
+    // sidebar === false öğeler yalnız bölüm iç menüsünde kullanılır.
+    const visible = items
+        .filter((item) => item.sidebar !== false)
+        .map((item) => ({
+            ...item,
+            items: item.items?.filter((child) => child.sidebar !== false),
+        }));
+
     const isItemActive = (item: NavItem): boolean => {
         return item.isActive === true || isCurrentUrl(item.href);
     };
@@ -60,7 +68,7 @@ export function NavMain({
             <SidebarGroupLabel>{label}</SidebarGroupLabel>
 
             <SidebarMenu>
-                {items.map((item) => {
+                {visible.map((item) => {
                     const hasChildren = item.items && item.items.length > 0;
                     const key = item.key ?? item.title;
 

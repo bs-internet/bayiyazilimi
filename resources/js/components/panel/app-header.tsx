@@ -1,5 +1,5 @@
-import { Link } from '@inertiajs/react';
-import { LayoutGrid, Menu, Search } from 'lucide-react';
+import { Link, usePage } from '@inertiajs/react';
+import { Menu, Search } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import AppLogoIcon from '@/components/app-logo-icon';
 import { Breadcrumbs } from '@/components/breadcrumbs';
@@ -28,6 +28,7 @@ import { useCurrentUrl } from '@/hooks/use-current-url';
 import { useInitials } from '@/hooks/use-initials';
 import { usePanelAuth } from '@/hooks/use-panel-auth';
 import { t } from '@/lib/i18n';
+import { resolveNavIcon } from '@/lib/navigation-icons';
 import { cn } from '@/lib/utils';
 import { dashboard } from '@/routes';
 import type { BreadcrumbItem, NavItem } from '@/types';
@@ -36,18 +37,24 @@ type Props = {
     breadcrumbs?: BreadcrumbItem[];
 };
 
-const mainNavItems: NavItem[] = [
-    {
-        title: t('Başlangıç'),
-        href: dashboard(),
-        icon: LayoutGrid,
-    },
-];
+/** Üst menü: sidebar ile aynı kaynak (MenuRegistry); bölümler düz bağlantıdır. */
+function useMainNavItems(): NavItem[] {
+    const { navigation } = usePage().props;
+
+    return (navigation ?? [])
+        .flatMap((group) => group.items)
+        .filter((item) => item.sidebar !== false)
+        .map((item) => ({
+            ...item,
+            icon: resolveNavIcon(item.icon),
+        }));
+}
 
 const activeItemStyles =
     'text-neutral-900 dark:bg-neutral-800 dark:text-neutral-100';
 
 export function AppHeader({ breadcrumbs = [] }: Props) {
+    const mainNavItems = useMainNavItems();
     const { user } = usePanelAuth();
     const getInitials = useInitials();
     const { isCurrentUrl, whenCurrentUrl } = useCurrentUrl();

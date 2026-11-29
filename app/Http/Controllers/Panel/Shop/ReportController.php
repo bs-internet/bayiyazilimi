@@ -55,12 +55,7 @@ class ReportController extends Controller
                 'filters' => $report->filters(),
                 'table_title' => $report->tableTitle($filters),
             ],
-            'reports' => array_values(array_map(fn (Report $r) => [
-                'key' => $r->key(),
-                'title' => $r->title(),
-                // Göreli yol: sekme vurgusu yolu karşılaştırır (useActiveNavHref).
-                'href' => route(ReportCatalog::routeName($r->key()), [], false),
-            ], $catalog->visibleTo($request->user()))),
+            // Rapor sekmeleri menü kaydından gelir (Raporlar öğesinin alt öğeleri, ShopMenu).
             'filters' => $filters->toArray(),
             'period' => $filters->periodLabel(),
             'options' => $this->options($report),

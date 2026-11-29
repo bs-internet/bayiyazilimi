@@ -281,6 +281,9 @@ final class MenuRegistry
             'items' => $children,
             // false: alt öğeler sidebar'da açılır menü olarak gösterilmez, öğe düz bağlantıdır.
             'collapsible' => $item['collapsible'] ?? true,
+            // false: öğe sidebar'da hiç görünmez; yalnız bölüm (iç) menüsünün kaynağıdır
+            // (ör. Profil bölümü, kullanıcı menüsünden açılan Hesabım).
+            'sidebar' => ($item['sidebar'] ?? true) !== false,
         ];
     }
 }

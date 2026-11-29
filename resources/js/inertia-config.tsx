@@ -99,6 +99,7 @@ export const layout = (name: string) => {
         case name.startsWith('panel/settings/general/'):
             return [PanelLayout, PanelGeneralLayout];
         case name.startsWith('panel/settings/api-tokens/'):
+        case name.startsWith('panel/settings/webhooks/'):
             return [PanelLayout, PanelApiTokensLayout];
         case name.startsWith('panel/settings/extensions/'):
             return [PanelLayout, PanelExtensionsLayout];

@@ -337,7 +337,7 @@ Başlıca kancalar:
 | Kanca | Ne için |
 |---|---|
 | `{panel,app,web,api}.routes.register` | Rotalar; ilgili ara katman grubunun ve ad ön ekinin **içinde** çalışır |
-| `{area}.menu.register` | [MenuRegistry](app/Support/Registry/MenuRegistry.php) — menü (yetkiye göre süzülür). Var olan öğeye `child(area, üstAnahtar, öğe)` (= `addChild`), `update`, `remove`, `removeChild`: öğe **anahtarla**, her derinlikte bulunur; grup adı ve kanca önceliği gerekmez (menü kurulurken uygulanır). Bölüm iç menüleri `useSectionItems(üstAnahtar)` ile bu alt öğelerden kurulur |
+| `{area}.menu.register` | [MenuRegistry](app/Support/Registry/MenuRegistry.php) — menü (yetkiye göre süzülür). Var olan öğeye `child(area, üstAnahtar, öğe)` (= `addChild`), `update`, `remove`, `removeChild`: öğe **anahtarla**, her derinlikte bulunur; grup adı ve kanca önceliği gerekmez (menü kurulurken uygulanır). Bölüm iç menüleri **istisnasız** `useSectionItems(üstAnahtar)` ile bu alt öğelerden kurulur (Profil, Hesabım, Raporlar, Sözleşmeler dahil). `collapsible => false`: alt öğeler sidebar'da açılmaz; `sidebar => false`: öğe sidebar'da hiç görünmez, yalnız bölüm menüsünün kaynağıdır |
 | `{area}.permissions.register` | [PermissionRegistry](app/Support/Registry/PermissionRegistry.php) — `source` = eklenti anahtarı |
 | `shop.payment.methods.register` | Ödeme yöntemi (`PaymentRegistry`) |
 | `shop.payment.page_middleware` | Kart ekranı rotasına ara katman (vitrin: mağaza düzeni verisi) |

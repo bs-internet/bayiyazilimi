@@ -25,6 +25,8 @@ export type NavItem = {
     description?: string | null;
     /** false: alt öğeler açılır menü olmaz, öğe düz bağlantı olarak gösterilir. */
     collapsible?: boolean;
+    /** false: sidebar'da görünmez; yalnız bölüm (iç) menüsünün kaynağıdır. */
+    sidebar?: boolean;
 };
 
 /**

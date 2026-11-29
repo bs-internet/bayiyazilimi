@@ -281,6 +281,32 @@ final class ModuleServiceProvider extends ServiceProvider
                 ],
             ],
         ]);
+
+        $this->registerProfileMenu($menu, 'panel', 'settings');
+    }
+
+    /**
+     * Profil bölümü: sidebar'da görünmez (kullanıcı menüsünden açılır); bölümün
+     * iç menüsü bu öğenin alt öğelerinden kurulur, modüller de ekleyebilir.
+     */
+    private function registerProfileMenu(MenuRegistry $menu, string $area, string $group): void
+    {
+        $menu->add($area, $group, [
+            'key' => "{$area}.profile",
+            'title' => __('Profil'),
+            'href' => route("{$area}.profile.edit"),
+            'icon' => 'userRound',
+            'order' => 1000,
+            'sidebar' => false,
+            'collapsible' => false,
+            'items' => [
+                ['key' => "{$area}.profile.edit", 'title' => __('Bilgilerim'), 'href' => route("{$area}.profile.edit"), 'order' => 10],
+                ['key' => "{$area}.profile.notifications", 'title' => __('Bildirimler'), 'href' => route("{$area}.profile.notifications"), 'order' => 20],
+                ['key' => "{$area}.profile.sessions", 'title' => __('Oturum Kayıtları'), 'href' => route("{$area}.profile.sessions"), 'order' => 30],
+                ['key' => "{$area}.profile.security", 'title' => __('Güvenlik'), 'href' => route("{$area}.profile.security"), 'order' => 40],
+                ['key' => "{$area}.profile.appearance.edit", 'title' => __('Tercihler'), 'href' => route("{$area}.profile.appearance.edit"), 'order' => 50],
+            ],
+        ]);
     }
 
     public function registerAppMenu(MenuRegistry $menu): void
@@ -298,17 +324,21 @@ final class ModuleServiceProvider extends ServiceProvider
         $menu->add('app', 'platform', [
             'key' => 'app.account',
             'title' => __('Hesabım'),
-            'href' => '#',
+            'href' => route('app.account'),
             'icon' => 'userRound',
             'order' => 20,
+            // Bölüm: alt sayfalar (Adreslerim vb.) iç menüde.
+            'collapsible' => false,
             'items' => [
                 [
-                    'key' => 'app.account',
+                    'key' => 'app.account.edit',
                     'title' => __('Hesabım'),
                     'href' => route('app.account'),
                     'order' => 10,
                 ],
             ],
         ]);
+
+        $this->registerProfileMenu($menu, 'app', 'platform');
     }
 }

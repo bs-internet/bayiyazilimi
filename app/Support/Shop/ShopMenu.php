@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace App\Support\Shop;
 
 use App\Enums\Shop\CustomerType;
+use App\Models\Contract;
+use App\Services\Panel\Shop\Reports\Report;
+use App\Services\Panel\Shop\Reports\ReportCatalog;
 use App\Services\Shop\ShopSettings;
 use App\Support\Registry\MenuRegistry;
 
@@ -15,6 +18,17 @@ use App\Support\Registry\MenuRegistry;
  */
 final class ShopMenu
 {
+    /** Rapor iç menüsünün simgeleri (navigation-icons anahtarları). */
+    private const REPORT_ICONS = [
+        'sales' => 'banknote',
+        'products' => 'package',
+        'customers' => 'users',
+        'stock' => 'warehouse',
+        'quotes' => 'fileText',
+        'campaigns' => 'tag',
+        'returns' => 'undo2',
+    ];
+
     public static function panel(MenuRegistry $menu): void
     {
         // Çekirdeğin "Üyeler" öğesi aynı anahtarla yeniden tanımlanır: B2B'de
@@ -60,6 +74,18 @@ final class ShopMenu
             'permission' => 'panel.shop.reports.index',
             'order' => 23,
             'collapsible' => false,
+            // Raporlar bölümün iç menüsünde (her biri kendi yetkisiyle).
+            'items' => collect(app(ReportCatalog::class)->all())
+                ->values()
+                ->map(fn (Report $report, int $index): array => [
+                    'key' => ReportCatalog::routeName($report->key()),
+                    'title' => $report->title(),
+                    'href' => route(ReportCatalog::routeName($report->key())),
+                    'icon' => self::REPORT_ICONS[$report->key()] ?? 'chartColumn',
+                    'permission' => ReportCatalog::routeName($report->key()),
+                    'order' => $index + 1,
+                ])
+                ->all(),
         ]);
 
         $menu->group('panel', 'shop', __('Mağaza'), 15);
@@ -263,9 +289,15 @@ final class ShopMenu
 
     public static function app(MenuRegistry $menu): void
     {
-        // Çekirdeğin "Hesabım" öğesi sol menüden kaldırılır: Hesabım / Adreslerim
-        // üst çubuktaki kullanıcı menüsünden açılır (sayfalarda kendi alt menüleri var).
-        $menu->remove('app', 'platform', 'app.account');
+        // Çekirdeğin "Hesabım" bölümü sol menüde görünmez: Hesabım / Adreslerim
+        // üst çubuktaki kullanıcı menüsünden açılır; bölümün iç menüsü bu öğeden kurulur.
+        $menu->update('app', 'platform', 'app.account', ['sidebar' => false]);
+        $menu->child('app', 'app.account', [
+            'key' => 'app.shop.addresses.index',
+            'title' => __('Adreslerim'),
+            'href' => route('app.shop.addresses.index'),
+            'order' => 20,
+        ]);
 
         $items = [
             // Bayi alışverişi /app içinde: Sipariş ver (ürün arama + sepet), teklifler, kayıtlı sepetler.
@@ -274,7 +306,6 @@ final class ShopMenu
             ['app.shop.orders.index', __('Siparişlerim'), 'shoppingCart', 30],
             ['app.shop.payments.index', __('Cari Hesabım'), 'wallet', 50],
             ['app.shop.returns.index', __('İadelerim'), 'undo2', 60],
-            ['app.shop.contracts.index', __('Sözleşmeler'), 'fileText', 80],
         ];
 
         foreach ($items as [$name, $title, $icon, $order]) {
@@ -286,6 +317,25 @@ final class ShopMenu
                 'order' => $order,
             ]);
         }
+
+        // Sözleşmeler: yayındaki sözleşmeler bölümün iç menüsünde.
+        $menu->add('app', 'platform', [
+            'key' => 'app.shop.contracts.index',
+            'title' => __('Sözleşmeler'),
+            'href' => route('app.shop.contracts.index'),
+            'icon' => 'fileText',
+            'order' => 80,
+            'collapsible' => false,
+            'items' => Contract::query()->active()->ordered()->orderBy('title')->get(['title', 'slug'])
+                ->values()
+                ->map(fn (Contract $contract, int $index): array => [
+                    'key' => 'app.shop.contracts.'.$contract->slug,
+                    'title' => $contract->title,
+                    'href' => route('app.shop.contracts.show', $contract->slug),
+                    'order' => $index + 1,
+                ])
+                ->all(),
+        ]);
 
         // Teklifler: teklif listesi + tekliflerim tek bölüm (iç menü sayfada).
         $menu->add('app', 'platform', [

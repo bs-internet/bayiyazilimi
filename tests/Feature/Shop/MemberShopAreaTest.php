@@ -369,8 +369,9 @@ it('shows the new member menu items', function () {
         ->assertInertia(fn (Assert $page) => $page->where('navigation', function ($groups) {
             $items = collect($groups)->flatMap(fn ($g) => $g['items']);
 
-            // "Hesabım" sol menüde değil, üst çubuktaki kullanıcı menüsündedir.
-            return ! $items->pluck('key')->contains('app.account')
+            // "Hesabım" sol menüde değil (sidebar => false), üst çubuktaki kullanıcı
+            // menüsündedir; bölüm menüsü için kayıtta durur.
+            return $items->firstWhere('key', 'app.account')['sidebar'] === false
                 && $items->pluck('key')->contains('app.shop.payments.index')
                 && $items->pluck('key')->contains('app.shop.returns.index');
         }));

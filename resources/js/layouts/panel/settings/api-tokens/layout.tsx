@@ -1,10 +1,11 @@
 import type { PropsWithChildren } from 'react';
 import { SectionLayout } from '@/components/section-layout';
+import { useSectionItems } from '@/hooks/use-section-items';
 import { t } from '@/lib/i18n';
 import { index } from '@/routes/panel/settings/api-tokens';
 import type { NavItem } from '@/types';
 
-const items: NavItem[] = [
+const fallbackItems: NavItem[] = [
     {
         title: t('API Anahtarları'),
         href: index(),
@@ -13,6 +14,9 @@ const items: NavItem[] = [
 ];
 
 export default function PanelApiTokensLayout({ children }: PropsWithChildren) {
+    // Bölüm menüsü menü kaydından (modüllerin eklediği sayfalar dahil).
+    const items = useSectionItems('panel.settings.api-tokens', fallbackItems);
+
     return (
         <SectionLayout
             title={t('API Anahtarları')}

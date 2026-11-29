@@ -75,7 +75,8 @@ test('every report renders for an admin', function (string $key) {
         ->assertInertia(fn (Assert $page) => $page
             ->component('panel/shop/reports/show')
             ->where('report.key', $key)
-            ->has('reports', count(ReportCatalog::keys()))
+            // Rapor sekmeleri: Raporlar menü öğesinin alt öğeleri.
+            ->where('navigation', fn ($groups) => count(collect($groups)->flatMap(fn ($g) => $g['items'])->firstWhere('key', 'panel.shop.reports.index')['items']) === count(ReportCatalog::keys()))
             ->has('summary.kpis')
             ->has('columns')
             ->has('table.data')

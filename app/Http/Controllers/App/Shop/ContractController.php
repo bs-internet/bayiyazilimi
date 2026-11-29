@@ -8,7 +8,6 @@ use App\Http\Controllers\Controller;
 use App\Models\Contract;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Support\Collection;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -24,7 +23,7 @@ class ContractController extends Controller
         $first = $this->contracts()->first();
 
         if ($first === null) {
-            return Inertia::render('app/shop/contracts/show', ['contract' => null, 'items' => []]);
+            return Inertia::render('app/shop/contracts/show', ['contract' => null]);
         }
 
         return to_route('app.shop.contracts.show', $first->slug);
@@ -32,8 +31,8 @@ class ContractController extends Controller
 
     public function show(string $slug): Response
     {
-        $contracts = $this->contracts()->get();
-        $contract = $contracts->firstWhere('slug', $slug) ?? abort(404);
+        // İç menü (sözleşme listesi) menü kaydından gelir (Sözleşmeler öğesinin alt öğeleri, ShopMenu).
+        $contract = $this->contracts()->where('slug', $slug)->first() ?? abort(404);
 
         return Inertia::render('app/shop/contracts/show', [
             'contract' => [
@@ -41,22 +40,7 @@ class ContractController extends Controller
                 'content' => $contract->renderedContent(),
                 'updated_at' => $contract->updated_at?->toIso8601String(),
             ],
-            'items' => $this->items($contracts),
         ]);
-    }
-
-    /**
-     * İç menü; göreli adres (etkin öğe vurgusu için).
-     *
-     * @param  Collection<int, Contract>  $contracts
-     * @return array<int, array{title: string, href: string}>
-     */
-    private function items(Collection $contracts): array
-    {
-        return $contracts->map(fn (Contract $c) => [
-            'title' => $c->title,
-            'href' => route('app.shop.contracts.show', $c->slug, false),
-        ])->values()->all();
     }
 
     /**

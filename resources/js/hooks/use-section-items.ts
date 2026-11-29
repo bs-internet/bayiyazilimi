@@ -1,4 +1,5 @@
 import { usePage } from '@inertiajs/react';
+import { resolveNavIcon } from '@/lib/navigation-icons';
 import { toUrl } from '@/lib/utils';
 import type { NavItem } from '@/types';
 
@@ -22,13 +23,14 @@ function findItem(items: NavItem[], key: string): NavItem | null {
 /**
  * Bölüm (iç) menüsü: sidebar'daki `menuKey` öğesinin alt öğelerinden kurulur
  * (MenuRegistry; yetkiye göre süzülmüş). Böylece modüllerin `addChild()` /
- * `child()` ile eklediği sayfalar iç menüde de görünür. Menü kaydı yoksa
- * (ör. testte) `fallback` kullanılır.
+ * `child()` ile eklediği sayfalar iç menüde de görünür. Alt öğesi olmayan
+ * bölüm (tek sayfa) kendisini gösterir. Menü kaydı yoksa `fallback` kullanılır.
  */
 export function useSectionItems(
     menuKey: string,
     fallback: NavItem[] = [],
     sort?: (a: NavItem, b: NavItem) => number,
+    options: { icons?: boolean } = {},
 ): NavItem[] {
     const { navigation } = usePage().props;
     const parent = findItem(
@@ -36,13 +38,19 @@ export function useSectionItems(
         menuKey,
     );
 
-    const items = parent?.items?.length
-        ? parent.items.map((item) => ({
+    const source = parent?.items?.length
+        ? parent.items
+        : parent && toUrl(parent.href) !== '#'
+          ? [parent]
+          : null;
+
+    const items = source
+        ? source.map((item) => ({
               key: item.key,
               title: item.title,
               // Menü adresleri mutlak gelir; etkin öğe eşleşmesi yol üzerinden yapılır.
               href: toUrl(item.href).replace(/^https?:\/\/[^/]+/, ''),
-              icon: null,
+              icon: options.icons ? resolveNavIcon(item.icon) : null,
           }))
         : fallback;
 
