@@ -1,8 +1,7 @@
-import { usePage } from '@inertiajs/react';
 import type { PropsWithChildren } from 'react';
 import { SectionLayout } from '@/components/section-layout';
+import { useSectionItems } from '@/hooks/use-section-items';
 import { t } from '@/lib/i18n';
-import { toUrl } from '@/lib/utils';
 import { index as countriesIndex } from '@/routes/panel/tools/definitions/countries';
 import { index as currenciesIndex } from '@/routes/panel/tools/definitions/currencies';
 import { index as languagesIndex } from '@/routes/panel/tools/definitions/languages';
@@ -47,37 +46,10 @@ function byTitle(a: NavItem, b: NavItem): number {
     return a.title.localeCompare(b.title, 'tr');
 }
 
-/**
- * Bölüm menüsü, sidebar'daki "Tanımlamalar" öğesinin alt öğelerinden kurulur (MenuRegistry,
- * yetkiye göre süzülmüş). Böylece modüllerin eklediği tanım ekranları (ör. kargo
- * firmaları, birimler) burada da görünür.
- */
-function useDefinitionItems(): NavItem[] {
-    const { navigation } = usePage().props;
-
-    for (const group of navigation ?? []) {
-        const parent = group.items.find((item) => item.key === DEFINITIONS_KEY);
-
-        if (parent?.items?.length) {
-            return parent.items
-                .map((item) => ({
-                    key: item.key,
-                    title: item.title,
-                    // Menü adresleri mutlak gelir; etkin öğe eşleşmesi yol üzerinden yapılır.
-                    href: toUrl(item.href).replace(/^https?:\/\/[^/]+/, ''),
-                    icon: null,
-                }))
-                .sort(byTitle);
-        }
-    }
-
-    return [...fallbackItems].sort(byTitle);
-}
-
 export default function PanelDefinitionsLayout({
     children,
 }: PropsWithChildren) {
-    const items = useDefinitionItems();
+    const items = useSectionItems(DEFINITIONS_KEY, fallbackItems, byTitle);
 
     return (
         <SectionLayout

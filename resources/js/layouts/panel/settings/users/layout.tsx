@@ -1,5 +1,6 @@
 import type { PropsWithChildren } from 'react';
 import { SectionLayout } from '@/components/section-layout';
+import { useSectionItems } from '@/hooks/use-section-items';
 import { t } from '@/lib/i18n';
 import { index as permissionsIndex } from '@/routes/panel/settings/permissions';
 import { index as rolesIndex } from '@/routes/panel/settings/roles';
@@ -33,11 +34,14 @@ const sidebarNavItems: NavItem[] = [
 ];
 
 export default function PanelUsersLayout({ children }: PropsWithChildren) {
+    // Modüllerin bu bölüme eklediği sayfalar da görünür (MenuRegistry).
+    const items = useSectionItems('panel.settings.users', sidebarNavItems);
+
     return (
         <SectionLayout
             title={t('Kullanıcı Yönetimi')}
             description={t('Kullanıcıları, görevleri ve yetkileri yönetin')}
-            items={sidebarNavItems}
+            items={items}
         >
             {children}
         </SectionLayout>
