@@ -19,13 +19,18 @@ export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
             </SidebarHeader>
 
             <SidebarContent>
-                {navigation.map((group) => (
-                    <NavMain
-                        key={group.key}
-                        label={group.label}
-                        items={group.items}
-                    />
-                ))}
+                {navigation
+                    // Yalnız görünür öğesi olan gruplar (sidebar => false öğeler bölüm menüsü içindir).
+                    .filter((group) =>
+                        group.items.some((item) => item.sidebar !== false),
+                    )
+                    .map((group) => (
+                        <NavMain
+                            key={group.key}
+                            label={group.label}
+                            items={group.items}
+                        />
+                    ))}
             </SidebarContent>
         </Sidebar>
     );
