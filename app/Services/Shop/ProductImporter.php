@@ -8,6 +8,7 @@ use App\Enums\Shop\SaleMode;
 use App\Enums\Shop\StockMovementType;
 use App\Enums\Status;
 use App\Events\Shop\CatalogChangedEvent;
+use App\Events\System\PublicImageStoredEvent;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Currency;
@@ -18,6 +19,7 @@ use App\Models\Tax;
 use App\Models\Unit;
 use App\Models\User;
 use App\Models\Warehouse;
+use App\Services\Support\ImageOptimizer;
 use App\Support\HtmlSanitizer;
 use App\Support\Money;
 use Brick\Math\BigDecimal;
@@ -513,6 +515,10 @@ class ProductImporter
             $path = $directory.'/'.$filename;
 
             Storage::disk('public')->put($path, $contents);
+
+            if (ImageOptimizer::supports($path)) {
+                event(new PublicImageStoredEvent($path));
+            }
 
             Media::create([
                 'mediable_type' => $product->getMorphClass(),

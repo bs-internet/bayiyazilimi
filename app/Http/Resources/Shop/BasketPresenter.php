@@ -37,7 +37,7 @@ final class BasketPresenter
                 'name' => $product->name,
                 'sku' => $product->sku,
                 'brand' => $product->brand?->name,
-                'image' => $product->coverUrl(),
+                'image' => $product->coverUrl(400),
                 'quantity' => $l['quantity'],
                 'min_qty' => $product->min_qty,
                 'max_qty' => $product->max_qty,

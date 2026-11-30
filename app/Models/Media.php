@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Concerns\HasSortOrder;
+use App\Services\Support\ImageOptimizer;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -58,6 +59,16 @@ class Media extends Model
         }
 
         return Storage::disk($this->disk)->url($this->path);
+    }
+
+    /**
+     * Ekranda gösterilecek adres: herkese açık görselin istenen genişliğe (0 = en büyük)
+     * uygun WebP kopyası, yoksa asıl dosya. Dışa aktarım / pazaryeri asıl dosyayı ister:
+     * onlar {@see url()} kullanır.
+     */
+    public function imageUrl(int $width = 0): ?string
+    {
+        return $this->isPrivate() ? $this->url() : app(ImageOptimizer::class)->url($this->path, $width, $this->disk);
     }
 
     /**

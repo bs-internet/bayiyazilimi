@@ -7,6 +7,7 @@ namespace App\Models;
 use App\Concerns\HasSortOrder;
 use App\Concerns\HasStatus;
 use App\Enums\Status;
+use App\Services\Support\ImageOptimizer;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -14,7 +15,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Storage;
 
 #[Fillable([
     'parent_id',
@@ -63,7 +63,8 @@ class Category extends Model
         return $this->hasMany(Product::class);
     }
 
-    public function imageUrl(): ?string
+    /** Kategori görseli; yüklenmiş dosyaysa istenen genişliğe uygun WebP kopyası. */
+    public function imageUrl(int $width = 800): ?string
     {
         if (! $this->image) {
             return null;
@@ -71,7 +72,7 @@ class Category extends Model
 
         return str_starts_with($this->image, '/') || str_starts_with($this->image, 'http')
             ? $this->image
-            : Storage::disk('public')->url($this->image);
+            : app(ImageOptimizer::class)->url($this->image, $width);
     }
 
     /**

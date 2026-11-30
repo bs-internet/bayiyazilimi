@@ -28,7 +28,7 @@ class ProductResource extends JsonResource
             'model_number' => $this->model_number,
             'name' => $this->name,
             'slug' => $this->slug,
-            'image' => $this->relationLoaded('images') ? $this->images->first()?->url() : null,
+            'image' => $this->relationLoaded('images') ? $this->images->first()?->imageUrl(400) : null,
             'brand' => $this->brand?->name,
             'category' => $this->category?->name,
             'price' => $this->price,

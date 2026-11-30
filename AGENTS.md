@@ -272,6 +272,14 @@ madde 1 gereğidir; müşterinin markası bunun yerine geçmez.
 - **Medya:** çok biçimli `media` tablosu, `MediaService::attach/detach/reorder`, modelde `HasMedia`.
   Üyeye ait dosyalar `public|private/{hesap kodu}`, genel dosyalar `public|private/media` altında.
   Özel dosyalar `Media::temporaryUrl()` ile imzalı adresten verilir.
+- **Görsel kopyaları (WebP):** herkese açık diske yazılan her görsel (`FileService::storePublicImage`,
+  ürün aktarımı) `PublicImageStoredEvent` → kuyruktaki `OptimizeStoredImage` ile
+  [ImageOptimizer](app/Services/Support/ImageOptimizer.php)'dan geçer: aynı klasörün `_webp/` altına
+  400 / 800 px ve en fazla 2000 px WebP kopya. **Asıl dosyaya dokunulmaz.** Ekran adresleri kopyayı
+  kullanır (`Media::imageUrl($genişlik)`, `Product::coverUrl(400|800)`, `imageUrls()`, `Category::imageUrl()`);
+  kopya yoksa asıl dosyaya düşer. Dışa aktarım, API, pazaryeri ve XML akışları asıl dosyayı ister:
+  `Media::url()`. Eski görseller için `php artisan media:optimize` (yeniden çalıştırılabilir; güncel
+  kopyayı atlar, `--force`).
 - **Etkinlik kaydı:** `spatie/laravel-activitylog`; listener'lar `LogsActivity` yardımcısını kullanır,
   konu etiketleri [ActivitySubjectLabels](app/Support/ActivitySubjectLabels.php). Girişler
   `yadahan/laravel-authentication-log` ile tutulur.

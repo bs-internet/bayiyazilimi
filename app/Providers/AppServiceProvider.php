@@ -6,6 +6,7 @@ namespace App\Providers;
 
 use App\Models\PersonalAccessToken;
 use App\Models\Setting;
+use App\Services\Support\ImageOptimizer;
 use App\Support\Install\EnvironmentFile;
 use App\Support\Install\InstallState;
 use App\Support\Permissions\PermissionDependencies;
@@ -40,6 +41,9 @@ class AppServiceProvider extends ServiceProvider
 
         // Etkin tema istek başına bir kez çözülür.
         $this->app->scoped(ThemeManager::class);
+
+        // Görsel kopyalarının "var mı" önbelleği istek / iş başına tutulur.
+        $this->app->scoped(ImageOptimizer::class);
 
         $this->app->singleton(InstallState::class, fn () => new InstallState($this->app->make(EnvironmentFile::class)));
         $this->app->singleton(EnvironmentFile::class, fn () => new EnvironmentFile(

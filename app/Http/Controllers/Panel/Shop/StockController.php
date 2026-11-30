@@ -67,7 +67,7 @@ class StockController extends Controller
                 'id' => $p->id,
                 'sku' => $p->sku,
                 'name' => $p->name,
-                'image' => $p->images->first()?->url(),
+                'image' => $p->images->first()?->imageUrl(400),
                 'category' => $p->category?->name,
                 'stock' => $p->stock,
                 'track_stock' => $p->track_stock,

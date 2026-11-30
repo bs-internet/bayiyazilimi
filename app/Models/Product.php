@@ -245,19 +245,24 @@ class Product extends Model
         });
     }
 
-    public function coverUrl(): string
+    /**
+     * Kapak görseli (WebP kopyası; varsayılan 800 px, ürün kartı). Küçük satır görselleri 400 ister.
+     */
+    public function coverUrl(int $width = 800): string
     {
         $media = $this->relationLoaded('images') ? $this->images->first() : $this->images()->first();
 
-        return $media?->url() ?? asset('storefront/img/no-image.svg');
+        return $media?->imageUrl($width) ?? asset('storefront/img/no-image.svg');
     }
 
     /**
+     * Ürün sayfası galerisi: en büyük WebP kopyalar (yoksa asıllar).
+     *
      * @return array<int, string>
      */
     public function imageUrls(): array
     {
-        $urls = $this->images->map(fn (Media $m) => $m->url())->filter()->values()->all();
+        $urls = $this->images->map(fn (Media $m) => $m->imageUrl())->filter()->values()->all();
 
         return $urls !== [] ? $urls : [asset('storefront/img/no-image.svg')];
     }

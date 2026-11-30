@@ -116,7 +116,7 @@ class QuickOrderController extends Controller
             'sku' => $p->sku,
             'name' => $p->name,
             'brand' => $p->brand?->name,
-            'image' => $p->coverUrl(),
+            'image' => $p->coverUrl(400),
             'unit' => $p->unit,
             'price_formatted' => $p->showsPrice() ? $prices->formatDisplay($p, $currency) : null,
             'stock' => $p->track_stock ? $p->stock : null,

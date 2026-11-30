@@ -168,7 +168,7 @@ class QuoteController extends Controller
                 'name' => $i->name,
                 'sku' => $i->sku,
                 'slug' => $i->product?->slug,
-                'image' => $i->product?->coverUrl(),
+                'image' => $i->product?->coverUrl(400),
                 'quantity' => $i->quantity,
                 'unit' => $i->unit,
                 'unit_price' => $priced && $i->unit_price !== null ? $money($i->unit_price) : null,

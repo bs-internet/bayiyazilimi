@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Support;
 
+use App\Events\System\PublicImageStoredEvent;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -31,6 +32,10 @@ class FileService
             $this->deletePublicFile($oldPath);
         }
 
+        if (ImageOptimizer::supports($path)) {
+            event(new PublicImageStoredEvent($path));
+        }
+
         return $path;
     }
 
@@ -41,6 +46,7 @@ class FileService
         }
 
         Storage::disk(self::PUBLIC_DISK)->delete($path);
+        app(ImageOptimizer::class)->delete($path);
     }
 
     public function publicUrl(?string $path): ?string

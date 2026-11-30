@@ -75,7 +75,7 @@ class WarehouseController extends Controller
                 'product_id' => $s->product_id,
                 'sku' => $s->product?->sku,
                 'name' => $s->product?->name,
-                'image' => $s->product?->images->first()?->url(),
+                'image' => $s->product?->images->first()?->imageUrl(400),
                 'category' => $s->product?->category?->name,
                 'quantity' => (int) $s->quantity,
                 'tracking' => $s->product?->trackingMode()->value ?? 'none',

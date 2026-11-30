@@ -168,7 +168,7 @@ class OrderController extends Controller
                 'items' => $order->items->map(fn ($i) => [
                     'id' => $i->id,
                     'product_id' => $i->product_id,
-                    'image' => $i->product?->images->first()?->url(),
+                    'image' => $i->product?->images->first()?->imageUrl(400),
                     'sku' => $i->sku,
                     'name' => $i->name,
                     'quantity' => $i->quantity,

@@ -195,10 +195,12 @@ it('fills the checkout form again with what was entered when the customer comes 
 });
 it('never charges with the preview driver and never opens an order', function () {
     $payment = ($this->startByCard)();
+    // Adres bir kez üretilir: imzadaki süre saniye sınırında değişmesin.
+    $payUrl = HostedCardGateway::payUrl($payment);
 
-    $this->from(HostedCardGateway::payUrl($payment))
+    $this->from($payUrl)
         ->post(($this->charge)($payment), $this->validCard)
-        ->assertRedirect(HostedCardGateway::payUrl($payment))
+        ->assertRedirect($payUrl)
         ->assertSessionHas('toast.type', 'warning');
 
     expect($payment->fresh()->status)->toBe(PaymentStatus::Pending)

@@ -169,7 +169,7 @@ class SavedCartService
                 'name' => $product->name,
                 'sku' => $product->sku,
                 'brand' => $product->brand?->name,
-                'image' => $product->coverUrl(),
+                'image' => $product->coverUrl(400),
                 'quantity' => $qty,
                 'has_price' => $hasPrice,
                 'unit_gross' => $unitGross,
