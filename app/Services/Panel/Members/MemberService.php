@@ -7,6 +7,7 @@ namespace App\Services\Panel\Members;
 use App\Enums\Shop\CustomerType;
 use App\Enums\UserStatus;
 use App\Enums\UserType;
+use App\Events\Panel\Members\CustomerActivatedOnVerificationEvent;
 use App\Events\Panel\Members\MemberCreatedEvent;
 use App\Events\Panel\Members\MemberEmailChangeConfirmedEvent;
 use App\Events\Panel\Members\MemberEmailChangeRequestedEvent;
@@ -369,6 +370,35 @@ class MemberService
             MemberStatusUpdatedEvent::dispatch($user, $causer, $oldStatus, $status);
 
             return $user;
+        });
+    }
+
+    /**
+     * Kendi kaydolan üye kısıtlı başlar (bayi başvurusu yöneticinin onayını bekler).
+     * Hesabı perakende müşteri (vitrin) olan üye e-postasını doğrulayınca kendiliğinden
+     * aktif olur; bayi hesabına dokunulmaz. Yalnız Kısıtlı → Aktif, satır kilidi altında.
+     *
+     * @return bool durum değişti mi
+     */
+    public function activateVerifiedCustomer(User $user): bool
+    {
+        return DB::transaction(function () use ($user): bool {
+            $locked = User::query()->lockForUpdate()->find($user->getKey());
+
+            if ($locked === null
+                || ! $locked->user_type->isMember()
+                || $locked->status !== UserStatus::Draft
+                || $locked->email_verified_at === null
+                || $locked->account?->type !== CustomerType::Customer) {
+                return false;
+            }
+
+            $locked->forceFill(['status' => UserStatus::Active])->save();
+            $user->setAttribute('status', UserStatus::Active);
+
+            CustomerActivatedOnVerificationEvent::dispatch($locked);
+
+            return true;
         });
     }
 

@@ -357,6 +357,7 @@
     ":lines_length satır · :quantity adet": ":lines_length satır · :quantity adet",
     ":lines_length çeşit": ":lines_length çeşit",
     ":list_length ürün seçili (aşağıda)": ":list_length ürün seçili (aşağıda)",
+    ":member_label e-postasını doğruladı; müşteri hesabı kendiliğinden aktif oldu.": ":member_label e-postasını doğruladı; müşteri hesabı kendiliğinden aktif oldu.",
     ":member_label, e-posta adresini :old_email → :new_email olarak onayladı.": ":member_label, e-posta adresini :old_email → :new_email olarak onayladı.",
     ":member_label, hoş geldin bağlantısını açtı.": ":member_label, hoş geldin bağlantısını açtı.",
     ":message (müşteri).": ":message (müşteri).",
