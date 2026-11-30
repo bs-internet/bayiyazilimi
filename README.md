@@ -4,7 +4,7 @@ Toptan satış yapan firmalar için **ücretsiz ve açık kaynak** bayi (B2B) ya
 Bayileriniz kendi fiyatlarıyla sipariş verir, teklif ister, carisini takip eder;
 siz siparişi, stoğu, depoyu ve tahsilatı tek panelden yönetirsiniz.
 
-[bayiyazilimi.com](https://bayiyazilimi.com) · Geliştiren: Bülent Sakarya
+[bayiyazilimi.com](https://bayiyazilimi.com) · Geliştiren: BS İnternet Hizmetleri
 
 ## Neler yapar
 
@@ -177,7 +177,7 @@ Güvenlik açıklarını herkese açık issue olarak yazmayın. GitHub'da bu dep
 
 ## Lisans
 
-[GNU AGPLv3](LICENSE) ve [ek koşullar](EK-KOSULLAR.md) · © 2026 Bülent Sakarya
+[GNU AGPLv3](LICENSE) ve [ek koşullar](EK-KOSULLAR.md) · © 2026 BS İnternet Hizmetleri
 
 - Ücretsiz kullanabilir, kendi sunucunuza kurabilir, değiştirebilir ve değiştirilmiş sürümü
   satabilirsiniz. Değiştirilmiş sürümü dağıtan ya da internet üzerinden hizmet olarak sunan,
