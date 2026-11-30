@@ -9,6 +9,9 @@ use App\Models\Payment;
 use App\Services\Shop\ShopSettings;
 use App\Support\Payments\CardDetails;
 use App\Support\Payments\CardFormGateway;
+use App\Support\Payments\HostedCardGateway;
+use App\Support\Payments\PaymentContext;
+use App\Support\Payments\PaymentRegistry;
 use Brick\Math\BigDecimal;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -44,6 +47,25 @@ final class CardPreviewGateway extends CardFormGateway
     protected function configured(): bool
     {
         return ShopSettings::bool('card_preview_enabled');
+    }
+
+    /**
+     * Gerçek bir kart sürücüsü (sanal pos) sunuluyorsa önizleme gizlenir: ödeme ekranında
+     * iki "Kredi / Banka Kartı" görünmesin. Ayar açık kalsa da sanal pos kapanınca geri gelir.
+     */
+    public function available(PaymentContext $context): bool
+    {
+        if (! parent::available($context)) {
+            return false;
+        }
+
+        foreach (app(PaymentRegistry::class)->all() as $gateway) {
+            if ($gateway instanceof HostedCardGateway && ! $gateway instanceof self && $gateway->available($context)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     public function charge(Payment $payment, CardDetails $card, Request $request): Response

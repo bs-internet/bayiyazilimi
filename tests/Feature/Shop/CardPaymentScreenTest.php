@@ -128,6 +128,16 @@ it('offers the card preview method only when it is turned on in sales settings',
     expect($methods())->toContain(CardPreviewGateway::KEY);
 });
 
+it('hides the card preview while a real card gateway is offered', function () {
+    ShopSettings::save(['card_preview_enabled' => true]);
+    app(PaymentRegistry::class)->add(new ApprovingCardGateway);
+
+    $methods = array_column(CheckoutController::paymentMethods(null, '100.00', $this->try), 'value');
+
+    expect($methods)->toContain('test_card')
+        ->and($methods)->not->toContain(CardPreviewGateway::KEY);
+});
+
 it('saves the card preview switch from sales settings', function () {
     $admin = User::query()->where('email', 'admin@admin.com')->firstOrFail();
 
