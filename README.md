@@ -23,7 +23,11 @@ siz siparişi, stoğu, depoyu ve tahsilatı tek panelden yönetirsiniz.
 - **Katalog:** ürün, kategori, marka, birim, kargo; Excel ile toplu ürün aktarımı ve dışa aktarım
 - **Raporlar** ve Excel çıktıları
 - **Kullanıcılar:** rol ve yetki yönetimi, iki adımlı doğrulama, etkinlik ve oturum kayıtları
-- **Entegrasyon:** ERP / muhasebe yazılımları için REST API (`/api/v1`, yetkili API anahtarlarıyla)
+- **Entegrasyon:** ERP / muhasebe yazılımları için REST API (`/api/v1`, yetkili API anahtarlarıyla) ve
+  imzalı webhook'lar ([api.bayiyazilimi.com](https://api.bayiyazilimi.com))
+- **Yapay zekâ:** MCP sunucusu (`/api/mcp`); Claude, ChatGPT, Cursor gibi asistanlar aynı anahtarla bağlanıp
+  stok sorgular, cari bakiyeye bakar, sipariş açar; yetkiler anahtarla sınırlı
+  ([yardım](https://yardim.bayiyazilimi.com/gelistirici/mcp))
 
 ## Eklentiler
 
