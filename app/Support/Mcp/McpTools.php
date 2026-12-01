@@ -208,10 +208,113 @@ final class McpTools
                 'schema' => $object([]),
                 'request' => fn (array $a) => ['GET', 'v1/warehouses'],
             ],
+            'list_currencies' => [
+                'title' => 'Para birimleri',
+                'description' => 'Para birimleri (kod, güncel kur, ana para birimi mi).',
+                'ability' => ApiAbilities::PRODUCTS_READ, 'readOnly' => true,
+                'schema' => $object([]),
+                'request' => fn (array $a) => ['GET', 'v1/currencies'],
+            ],
+            'list_carriers' => [
+                'title' => 'Kargo firmaları',
+                'description' => 'Kargo firmaları; sipariş durumunu kargoya verirken carrier kodu buradan alınır.',
+                'ability' => ApiAbilities::ORDERS_READ, 'readOnly' => true,
+                'schema' => $object([]),
+                'request' => fn (array $a) => ['GET', 'v1/carriers'],
+            ],
+            'list_dealer_groups' => [
+                'title' => 'Bayi grupları',
+                'description' => 'Bayi grupları ve iskonto oranları; cari hesap açarken dealer_group_id buradan alınır.',
+                'ability' => ApiAbilities::ACCOUNTS_READ, 'readOnly' => true,
+                'schema' => $object([]),
+                'request' => fn (array $a) => ['GET', 'v1/dealer-groups'],
+            ],
+            'record_invoice' => [
+                'title' => 'Fatura bilgisi yaz',
+                'description' => 'Siparişi "faturalandı" olarak işaretler ve fatura numarasını yazar (sistem fatura kesmez). invoice_number boş (null) gönderilirse işaret kaldırılır.',
+                'ability' => ApiAbilities::ORDERS_WRITE, 'readOnly' => false,
+                'schema' => $object(['number' => $string('Sipariş numarası'), 'invoice_number' => ['type' => ['string', 'null'], 'description' => 'Fatura numarası']], ['number', 'invoice_number']),
+                'request' => fn (array $a) => ['PUT', 'v1/orders/'.rawurlencode((string) ($a['number'] ?? '')).'/invoice', ['invoice_number' => $a['invoice_number'] ?? null]],
+            ],
+            'create_account' => [
+                'title' => 'Cari hesap (bayi) aç',
+                'description' => 'Yeni bayi ya da müşteri hesabı açar. code verilmezse otomatik üretilir. Bayinin giriş yapacak kullanıcısı bu araçla açılmaz; panelden davet edilir.',
+                'ability' => ApiAbilities::ACCOUNTS_WRITE, 'readOnly' => false,
+                'schema' => $object(self::accountFields($string, $number, $integer, true), ['title']),
+                'request' => fn (array $a) => ['POST', 'v1/accounts', $a],
+            ],
+            'update_account' => [
+                'title' => 'Cari hesabı güncelle',
+                'description' => 'Hesabın yalnız verilen alanlarını değiştirir (ünvan, vergi bilgisi, bayi grubu, iskonto, vade, kredi limiti …). Kod değişmez.',
+                'ability' => ApiAbilities::ACCOUNTS_WRITE, 'readOnly' => false,
+                'schema' => $object(['code' => $string('Cari hesap kodu'), ...self::accountFields($string, $number, $integer, false)], ['code']),
+                'request' => fn (array $a) => ['PATCH', 'v1/accounts/'.rawurlencode((string) ($a['code'] ?? '')), array_diff_key($a, ['code' => true])],
+            ],
+            'create_category' => [
+                'title' => 'Kategori ekle',
+                'description' => 'Yeni ürün kategorisi. parent: üst kategorinin slug\'ı. slug verilmezse addan üretilir.',
+                'ability' => ApiAbilities::CATALOG_WRITE, 'readOnly' => false,
+                'schema' => $object(self::catalogFields($string, $integer, true), ['name']),
+                'request' => fn (array $a) => ['POST', 'v1/categories', $a],
+            ],
+            'update_category' => [
+                'title' => 'Kategoriyi güncelle',
+                'description' => 'Kategorinin yalnız verilen alanlarını değiştirir. category: mevcut slug.',
+                'ability' => ApiAbilities::CATALOG_WRITE, 'readOnly' => false,
+                'schema' => $object(['category' => $string('Kategorinin mevcut slug\'ı'), ...self::catalogFields($string, $integer, true)], ['category']),
+                'request' => fn (array $a) => ['PATCH', 'v1/categories/'.rawurlencode((string) ($a['category'] ?? '')), array_diff_key($a, ['category' => true])],
+            ],
+            'create_brand' => [
+                'title' => 'Marka ekle',
+                'description' => 'Yeni marka. slug verilmezse addan üretilir.',
+                'ability' => ApiAbilities::CATALOG_WRITE, 'readOnly' => false,
+                'schema' => $object(self::catalogFields($string, $integer, false), ['name']),
+                'request' => fn (array $a) => ['POST', 'v1/brands', $a],
+            ],
+            'update_brand' => [
+                'title' => 'Markayı güncelle',
+                'description' => 'Markanın yalnız verilen alanlarını değiştirir. brand: mevcut slug.',
+                'ability' => ApiAbilities::CATALOG_WRITE, 'readOnly' => false,
+                'schema' => $object(['brand' => $string('Markanın mevcut slug\'ı'), ...self::catalogFields($string, $integer, false)], ['brand']),
+                'request' => fn (array $a) => ['PATCH', 'v1/brands/'.rawurlencode((string) ($a['brand'] ?? '')), array_diff_key($a, ['brand' => true])],
+            ],
         ];
 
         $extra = hooks()->apply('mcp.tools', []);
 
         return [...$tools, ...(is_array($extra) ? $extra : [])];
+    }
+
+    /** @return array<string, array<string, mixed>> */
+    private static function accountFields(callable $string, callable $number, callable $integer, bool $create): array
+    {
+        return [
+            ...($create ? ['code' => $string('Cari hesap kodu (boşsa otomatik)')] : []),
+            'title' => $string('Ünvan'),
+            'type' => $string('dealer (bayi) ya da customer (müşteri)', ['enum' => ['dealer', 'customer']]),
+            'billing_type' => $string('individual (şahıs) ya da corporate (şirket)', ['enum' => ['individual', 'corporate']]),
+            'tax_office' => $string('Vergi dairesi'),
+            'tax_number' => $string('Vergi numarası'),
+            'identity_number' => $string('T.C. kimlik no (şahıs)'),
+            'invoice_email' => $string('Fatura e-postası'),
+            'dealer_group_id' => $string('Bayi grubu kimliği (list_dealer_groups)'),
+            'discount_rate' => $number('Hesaba özel iskonto (%)'),
+            'payment_terms' => $string('prepaid (peşin) ya da credit (vadeli)', ['enum' => ['prepaid', 'credit']]),
+            'credit_limit' => $number('Kredi limiti (ana para birimi)'),
+            'payment_term_days' => $integer('Vade (gün)'),
+        ];
+    }
+
+    /** @return array<string, array<string, mixed>> */
+    private static function catalogFields(callable $string, callable $integer, bool $category): array
+    {
+        return [
+            'name' => $string('Ad'),
+            'slug' => $string('Adres (slug)'),
+            ...($category ? ['parent' => $string('Üst kategori slug (boşsa ana kategori)')] : []),
+            'description' => $string('Açıklama'),
+            'status' => $string('active ya da passive', ['enum' => ['active', 'passive']]),
+            'sort_order' => $integer('Sıra'),
+        ];
     }
 }

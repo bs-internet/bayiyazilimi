@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Panel\Settings\ApiTokens;
 
+use App\Events\Shop\CatalogChangedEvent;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Panel\Settings\ApiTokens\StoreApiTokenRequest;
 use App\Models\PersonalAccessToken;
 use App\Models\User;
 use App\Services\Panel\Settings\ApiTokens\ApiTokenService;
+use App\Services\Shop\ShopSettings;
 use App\Support\Api\ApiAbilities;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
@@ -45,7 +47,22 @@ class ApiTokensController extends Controller
             'baseUrl' => url('/api/v1'),
             'mcpUrl' => route('mcp'),
             'docsUrl' => 'https://api.bayiyazilimi.com',
+            'dealerApiEnabled' => ShopSettings::bool('dealer_api_enabled'),
         ]);
+    }
+
+    /**
+     * Bayi API'si ve bayi asistanı (MCP): açıkken bayiler Hesabım'dan kendi anahtarını
+     * açar. Kapatılınca bayi anahtarları hemen çalışmaz (anahtarlar silinmez).
+     */
+    public function dealerAccess(Request $request): RedirectResponse
+    {
+        $enabled = $request->boolean('enabled');
+        ShopSettings::save(['dealer_api_enabled' => $enabled]);
+
+        CatalogChangedEvent::dispatch(null, 'settings', 'updated', $enabled ? __('bayi API ve asistan erişimini açtı.') : __('bayi API ve asistan erişimini kapattı.'), $request->user());
+
+        return back()->with('toast', ['type' => 'success', 'message' => $enabled ? __('Bayi asistan erişimi açıldı.') : __('Bayi asistan erişimi kapatıldı.')]);
     }
 
     public function create(Request $request): Response

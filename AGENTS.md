@@ -329,6 +329,14 @@ webhook ([routes/api.php](routes/api.php), rota adları `api.v1.*`). Tanım ayr�
 - **MCP:** `/api/mcp` (Streamable HTTP, oturumsuz JSON-RPC; [McpController](app/Http/Controllers/Mcp/McpController.php)).
   Araçlar [McpTools](app/Support/Mcp/McpTools.php)'ta, her biri bir API uç noktasına iç istek atar: doğrulama,
   yetki ve yanıt API ile aynıdır; yetkisi olmayan araç listelenmez. Eklentiler `mcp.tools` filtresiyle araç ekler.
+  Uç hem yönetici hem bayi anahtarını kabul eder (`api_mcp`); araç seti anahtarın sahibine göre seçilir.
+- **Bayi API'si ve bayi asistanı:** `/api/v1/me` ([DealerController](app/Http/Controllers/Api/V1/Dealer/DealerController.php);
+  özet, bayi fiyatlı ürün arama, siparişler, ekstre, kayıtlı sepet hazırlama). Anahtar bayinin kendisinindir
+  (Hesabım → Yapay Zekâ Asistanı, `app.account.assistant.*`), yetkiler [DealerApiAbilities](app/Support/Api/DealerApiAbilities.php)
+  (`dealer:read`, `dealer:cart`), en çok 1 yıl geçerli. `api_dealer` (etkin üye, hesabı var, `dealer_api_enabled` açık;
+  varsayılan kapalı, panelde Ayarlar → API Anahtarları'ndan açılır) + `bind_account`: her sorgu bayinin hesabıyla sınırlı.
+  **Bayi asistanı sipariş vermez:** `prepare_cart` kayıtlı sepet açar, bayi siparişi panelden tamamlar.
+  Bayi MCP araçları [DealerMcpTools](app/Support/Mcp/DealerMcpTools.php); eklentiler `mcp.dealer_tools` filtresiyle ekler.
 
 ### Eklenti sistemi
 

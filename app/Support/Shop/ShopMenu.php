@@ -299,6 +299,16 @@ final class ShopMenu
             'order' => 20,
         ]);
 
+        // Bayi asistanı (MCP) anahtarı: panelde bayi erişimi açıkken.
+        if (ShopSettings::bool('dealer_api_enabled')) {
+            $menu->child('app', 'app.account', [
+                'key' => 'app.account.assistant.index',
+                'title' => __('Yapay Zekâ Asistanı'),
+                'href' => route('app.account.assistant.index'),
+                'order' => 30,
+            ]);
+        }
+
         $items = [
             // Bayi alışverişi /app içinde: Sipariş ver (ürün arama + sepet), teklifler, kayıtlı sepetler.
             ['app.shop.cart.index', __('Sipariş ver'), 'shoppingBasket', 24],

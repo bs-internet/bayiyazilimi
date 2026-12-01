@@ -6,7 +6,9 @@ use App\Exceptions\ApiExceptionRenderer;
 use App\Http\Middleware\BindCurrentAccount;
 use App\Http\Middleware\EnsureActiveUser;
 use App\Http\Middleware\EnsureApiUser;
+use App\Http\Middleware\EnsureDealerApiUser;
 use App\Http\Middleware\EnsureInstalled;
+use App\Http\Middleware\EnsureMcpUser;
 use App\Http\Middleware\EnsureRoutePermission;
 use App\Http\Middleware\EnsureUserType;
 use App\Http\Middleware\EnsureWriteAccess;
@@ -72,6 +74,8 @@ $app = Application::configure(basePath: dirname(__DIR__))
             'bind_account' => BindCurrentAccount::class,
             'route_permission' => EnsureRoutePermission::class,
             'api_user' => EnsureApiUser::class,
+            'api_dealer' => EnsureDealerApiUser::class,
+            'api_mcp' => EnsureMcpUser::class,
             'abilities' => CheckAbilities::class,
             'ability' => CheckForAnyAbility::class,
             'role' => RoleMiddleware::class,

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\App\Account\AccountController;
+use App\Http\Controllers\App\Account\AssistantController;
 use App\Http\Controllers\App\DashboardController;
 use App\Http\Controllers\App\Profile\NotificationsController;
 use App\Http\Controllers\App\Profile\PreferencesController;
@@ -20,6 +21,12 @@ Route::middleware(['auth', 'verified', 'user_type:member', 'active_user', 'write
     Route::controller(AccountController::class)->group(function () {
         Route::get('account', 'index')->name('account');
         Route::patch('account', 'update')->name('account.update');
+    });
+
+    Route::controller(AssistantController::class)->prefix('account/assistant')->name('account.assistant.')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'store')->name('store');
+        Route::delete('/{token}', 'destroy')->whereUuid('token')->name('destroy');
     });
 
     Route::controller(ProfileController::class)->prefix('profile')->name('profile.')->group(function () {

@@ -9,6 +9,7 @@ use App\Events\Panel\Settings\ApiTokens\ApiTokenRevokedEvent;
 use App\Models\PersonalAccessToken;
 use App\Models\User;
 use App\Support\Api\ApiAbilities;
+use App\Support\Api\DealerApiAbilities;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -50,6 +51,33 @@ class ApiTokenService
         event(new ApiTokenCreatedEvent($token, $owner));
 
         return ['token' => $token, 'plain' => $result->plainTextToken];
+    }
+
+    /**
+     * Bayinin kendi anahtarı (Hesabım → Yapay Zekâ Asistanı): yalnız bayi yetkileri,
+     * en çok 1 yıl geçerli.
+     *
+     * @param  list<string>  $abilities
+     * @return array{token: PersonalAccessToken, plain: string}
+     */
+    public function createForDealer(User $owner, string $name, array $abilities): array
+    {
+        $abilities = array_values(array_intersect(DealerApiAbilities::keys(), $abilities));
+        $result = $owner->createToken($name, $abilities, now()->addYear()->endOfDay());
+
+        event(new ApiTokenCreatedEvent($result->accessToken, $owner));
+
+        return ['token' => $result->accessToken, 'plain' => $result->plainTextToken];
+    }
+
+    /** @return Collection<int, PersonalAccessToken> bayinin kendi anahtarları */
+    public function ownedBy(User $owner): Collection
+    {
+        return PersonalAccessToken::query()
+            ->where('tokenable_type', $owner->getMorphClass())
+            ->where('tokenable_id', $owner->getKey())
+            ->latest()
+            ->get();
     }
 
     public function revoke(PersonalAccessToken $token, User $causer): void

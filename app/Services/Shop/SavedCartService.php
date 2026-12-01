@@ -48,6 +48,29 @@ class SavedCartService
         return $saved;
     }
 
+    /**
+     * Stok kodu / barkod + adet satırlarından kayıtlı sepet (bayi API'si ve asistanı).
+     * Satırlar Excel ile toplu siparişle aynı kurallardan geçer (satış biçimi, stok,
+     * en az / en çok adet); geçemeyenler sebebiyle döner. Sipariş verilmez: bayi
+     * sepeti Kayıtlı Sepetler'den yükleyip siparişi kendisi tamamlar.
+     *
+     * API isteğinde oturum kalıcı değildir; geçici sepet yalnız bu istek içinde kurulur.
+     *
+     * @param  list<array{code: string, quantity: int}>  $lines
+     * @return array{saved: ?SavedCart, added: array<int, array<string, mixed>>, failed: array<int, array<string, mixed>>}
+     */
+    public function createFromLines(User $user, string $name, ?string $note, array $lines): array
+    {
+        $cart = Basket::cart();
+        $cart->clear();
+
+        $result = app(BulkOrderService::class)->add($lines);
+        $saved = $cart->isEmpty() ? null : $this->saveFromBasket($user, $cart, $name, $note);
+        $cart->clear();
+
+        return ['saved' => $saved, ...$result];
+    }
+
     public function update(SavedCart $saved, User $user, string $name, ?string $note): void
     {
         $saved->update(['name' => $name, 'note' => $note]);

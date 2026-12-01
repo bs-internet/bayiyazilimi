@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Mcp;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use App\Support\BayiYazilimi;
 use App\Support\Branding;
+use App\Support\Mcp\DealerMcpTools;
 use App\Support\Mcp\McpTools;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Http\JsonResponse;
@@ -77,7 +79,7 @@ class McpController extends Controller
         $params = is_array($message['params'] ?? null) ? $message['params'] : [];
 
         return match ($method) {
-            'initialize' => self::result($id, $this->initialize($params)),
+            'initialize' => self::result($id, $this->initialize($params, $request)),
             'ping' => self::result($id, new \stdClass),
             'tools/list' => self::result($id, ['tools' => $this->tools($request)]),
             'tools/call' => $this->call($id, $params, $request),
@@ -89,7 +91,7 @@ class McpController extends Controller
      * @param  array<string, mixed>  $params
      * @return array<string, mixed>
      */
-    private function initialize(array $params): array
+    private function initialize(array $params, Request $request): array
     {
         $requested = (string) ($params['protocolVersion'] ?? '');
 
@@ -97,8 +99,24 @@ class McpController extends Controller
             'protocolVersion' => in_array($requested, self::PROTOCOL_VERSIONS, true) ? $requested : self::PROTOCOL_VERSIONS[0],
             'capabilities' => ['tools' => ['listChanged' => false]],
             'serverInfo' => ['name' => 'bayiyazilimi', 'title' => Branding::name(), 'version' => BayiYazilimi::VERSION],
-            'instructions' => __('Bayi Yazılımı B2B sistemi: ürün, stok, fiyat, sipariş ve cari hesap araçları. Tutarlar string olarak döner; ürün fiyatları KDV hariç ve ürünün para birimindedir, sipariş ve cari tutarları ana para birimindedir. Yazan araçlar gerçek kayıt oluşturur; kullanıcıya sormadan çağırmayın.'),
+            'instructions' => self::isDealer($request)
+                ? __('Bayi asistanı: kullanıcının kendi bayi hesabı. Size özel ürün fiyatları ve stok, siparişler, cari bakiye ve ekstre okunur. Sipariş verilmez; prepare_cart kayıtlı sepet hazırlar, kullanıcı siparişi panelde Kayıtlı Sepetler\'den tamamlar. Tutarlar string olarak döner, ana para birimindedir.')
+                : __('Bayi Yazılımı B2B sistemi: ürün, stok, fiyat, sipariş ve cari hesap araçları. Tutarlar string olarak döner; ürün fiyatları KDV hariç ve ürünün para birimindedir, sipariş ve cari tutarları ana para birimindedir. Yazan araçlar gerçek kayıt oluşturur; kullanıcıya sormadan çağırmayın.'),
         ];
+    }
+
+    /** Bayi anahtarıyla gelen istek mi (bayi araç seti). */
+    private static function isDealer(Request $request): bool
+    {
+        $user = $request->user();
+
+        return $user instanceof User && ! $user->user_type->isAdmin();
+    }
+
+    /** @return array<string, array<string, mixed>> anahtarın sahibine göre araç seti */
+    private static function catalog(Request $request): array
+    {
+        return self::isDealer($request) ? DealerMcpTools::all() : McpTools::all();
     }
 
     /** @return list<array<string, mixed>> */
@@ -106,7 +124,7 @@ class McpController extends Controller
     {
         $list = [];
 
-        foreach (McpTools::all() as $name => $tool) {
+        foreach (self::catalog($request) as $name => $tool) {
             if (! $this->allowed($tool, $request)) {
                 continue;
             }
@@ -130,7 +148,7 @@ class McpController extends Controller
     private function call(mixed $id, array $params, Request $request): array
     {
         $name = (string) ($params['name'] ?? '');
-        $tool = McpTools::all()[$name] ?? null;
+        $tool = self::catalog($request)[$name] ?? null;
         $arguments = is_array($params['arguments'] ?? null) ? $params['arguments'] : [];
 
         if ($tool === null || ! $this->allowed($tool, $request)) {

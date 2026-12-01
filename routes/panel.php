@@ -157,6 +157,7 @@ Route::middleware(['auth', 'verified', 'user_type:admin', 'active_user', 'write_
             Route::get('/create', 'create')->name('create');
             Route::post('/', 'store')->name('store');
             Route::delete('/{token}', 'destroy')->whereUuid('token')->name('destroy');
+            Route::put('/dealer-access', 'dealerAccess')->name('dealer-access');
         });
 
         Route::controller(WebhooksController::class)->prefix('webhooks')->name('webhooks.')->group(function () {

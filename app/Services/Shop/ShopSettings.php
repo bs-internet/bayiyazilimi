@@ -128,6 +128,10 @@ class ShopSettings
         // Limiti tanımlanmamış bayiye hiç gösterilmez.
         'show_credit_limit' => '1',
 
+        // Bayi API'si ve bayi asistanı (MCP): bayi kendi anahtarını Hesabım'dan açar.
+        // Varsayılan kapalı; Ayarlar → API Anahtarları'ndan açılır.
+        'dealer_api_enabled' => '0',
+
         // Stok & fiyat
         'show_out_of_stock' => '1',
         // Kritik stok: ürüne özel eşik yoksa bu değer; eşiğe inince yetkili yöneticilere bildirim.

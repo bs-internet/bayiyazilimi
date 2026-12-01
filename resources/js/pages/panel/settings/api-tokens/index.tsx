@@ -1,4 +1,4 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import { Check, Copy, KeyRound, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 
@@ -14,6 +14,7 @@ import {
     EmptyTitle,
 } from '@/components/ui/empty';
 import { Input } from '@/components/ui/input';
+import { Switch } from '@/components/ui/switch';
 import {
     Table,
     TableBody,
@@ -24,7 +25,12 @@ import {
 } from '@/components/ui/table';
 import { formatDate, formatDateTime } from '@/lib/format';
 import { t } from '@/lib/i18n';
-import { create, destroy, index } from '@/routes/panel/settings/api-tokens';
+import {
+    create,
+    dealerAccess,
+    destroy,
+    index,
+} from '@/routes/panel/settings/api-tokens';
 import type { ApiTokenItem } from '@/types';
 
 type Props = {
@@ -34,7 +40,36 @@ type Props = {
     baseUrl: string;
     mcpUrl: string;
     docsUrl: string;
+    /** Bayiler kendi asistan (API / MCP) anahtarını açabilir mi. */
+    dealerApiEnabled: boolean;
 };
+
+function DealerAccess({ enabled }: { enabled: boolean }) {
+    return (
+        <section className="flex items-start justify-between gap-6 rounded-lg border p-4">
+            <div className="space-y-1">
+                <h2 className="text-sm font-medium">
+                    {t('Bayi asistanı (MCP)')}
+                </h2>
+                <p className="text-sm text-muted-foreground">
+                    {t(
+                        'Açıkken bayiler Hesabım › Yapay Zekâ Asistanı ekranından kendi anahtarını açar. Asistan yalnız bayinin kendi hesabını görür: fiyatları, stokları, siparişleri ve ekstresi. Sipariş vermez; kayıtlı sepet hazırlar. Kapatınca bayi anahtarları hemen çalışmaz.',
+                    )}
+                </p>
+            </div>
+            <Switch
+                checked={enabled}
+                aria-label={t('Bayi asistanı (MCP)')}
+                onCheckedChange={(value) =>
+                    router.visit(dealerAccess(), {
+                        data: { enabled: value },
+                        preserveScroll: true,
+                    })
+                }
+            />
+        </section>
+    );
+}
 
 function NewTokenAlert({ token }: { token: string }) {
     const [copied, setCopied] = useState(false);
@@ -180,6 +215,7 @@ export default function ApiTokens({
     baseUrl,
     mcpUrl,
     docsUrl,
+    dealerApiEnabled,
 }: Props) {
     return (
         <>
@@ -222,6 +258,8 @@ export default function ApiTokens({
                 </div>
 
                 {plainToken && <NewTokenAlert token={plainToken} />}
+
+                <DealerAccess enabled={dealerApiEnabled} />
 
                 <section className="space-y-4">
                     <div className="flex items-center justify-between gap-4">

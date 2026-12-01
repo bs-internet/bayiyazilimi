@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Api\V1\AccountsController;
 use App\Http\Controllers\Api\V1\CatalogController;
+use App\Http\Controllers\Api\V1\Dealer\DealerController;
 use App\Http\Controllers\Api\V1\MetaController;
 use App\Http\Controllers\Api\V1\OrdersController;
 use App\Http\Controllers\Api\V1\ProductsController;
@@ -12,6 +13,7 @@ use App\Http\Controllers\Api\V1\WebhooksController;
 use App\Http\Controllers\Mcp\McpController;
 use App\Http\Middleware\Api\EnsureIdempotency;
 use App\Support\Api\ApiAbilities;
+use App\Support\Api\DealerApiAbilities;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -95,10 +97,31 @@ Route::prefix('v1')->name('api.v1.')->middleware(['auth:sanctum', 'api_user', 't
 });
 
 /*
+| Bayi API'si: /api/v1/me — anahtar bir bayi kullanıcısınındır (Hesabım → Yapay
+| Zekâ Asistanı) ve panelde bayi erişimi açık olmalıdır. `bind_account` her sorguyu
+| bayinin hesabıyla sınırlar. Uçlar yalnız okur; tek yazma kayıtlı sepet hazırlamaktır
+| (sipariş vermez). Bayi MCP araçları (DealerMcpTools) bu uçları çağırır.
+*/
+Route::prefix('v1/me')->name('api.v1.me.')
+    ->middleware(['auth:sanctum', 'api_dealer', 'throttle:api', 'bind_account', EnsureIdempotency::class])
+    ->controller(DealerController::class)
+    ->group(function () {
+        $can = fn (string $ability): string => 'abilities:'.$ability;
+
+        Route::get('/', 'summary')->middleware($can(DealerApiAbilities::READ))->name('summary');
+        Route::get('products', 'products')->middleware($can(DealerApiAbilities::READ))->name('products');
+        Route::get('orders', 'orders')->middleware($can(DealerApiAbilities::READ))->name('orders.index');
+        Route::get('orders/{order:number}', 'order')->middleware($can(DealerApiAbilities::READ))->name('orders.show');
+        Route::get('transactions', 'transactions')->middleware($can(DealerApiAbilities::READ))->name('transactions');
+        Route::post('carts', 'storeCart')->middleware($can(DealerApiAbilities::CART))->name('carts.store');
+    });
+
+/*
 | MCP (Model Context Protocol) sunucusu: /api/mcp. Yapay zekâ istemcileri
 | (Claude, Cursor …) aynı API anahtarıyla bağlanır; araçlar REST API uç
 | noktalarını çağırır, yetkiler aynıdır (bkz. App\Support\Mcp\McpTools).
+| Bayi anahtarı da kabul edilir: bayinin araçları DealerMcpTools'tadır.
 */
 Route::match(['get', 'post', 'delete'], 'mcp', McpController::class)
-    ->middleware(['auth:sanctum', 'api_user', 'throttle:api'])
+    ->middleware(['auth:sanctum', 'api_mcp', 'throttle:api'])
     ->name('mcp');

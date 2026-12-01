@@ -264,3 +264,39 @@ test('the panel webhook screen adds, toggles and deletes webhooks', function () 
     $this->delete(route('panel.settings.webhooks.destroy', $endpoint))->assertRedirect();
     expect(WebhookEndpoint::query()->count())->toBe(0);
 });
+
+test('mcp opens accounts, catalog entries and invoices through the same api endpoints', function () {
+    $token = platformToken($this->admin, [ApiAbilities::ACCOUNTS_READ, ApiAbilities::ACCOUNTS_WRITE, ApiAbilities::CATALOG_WRITE, ApiAbilities::PRODUCTS_READ, ApiAbilities::ORDERS_READ, ApiAbilities::ORDERS_WRITE]);
+    $call = fn (string $name, array $arguments) => platformApi($token)
+        ->postJson(route('mcp'), ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => ['name' => $name, 'arguments' => $arguments]])
+        ->assertOk()->json('result');
+
+    expect($call('create_account', ['code' => 'MCP01', 'title' => 'Asistan Bayisi', 'payment_terms' => 'credit', 'credit_limit' => 5000])['structuredContent']['data']['code'])->toBe('MCP01');
+    expect($call('update_account', ['code' => 'MCP01', 'title' => 'Asistan Bayisi Ltd.'])['structuredContent']['data']['title'])->toBe('Asistan Bayisi Ltd.');
+    expect($call('create_account', ['title' => ''])['isError'])->toBeTrue();
+
+    expect($call('create_category', ['name' => 'Hortumlar'])['structuredContent']['data']['slug'])->toBe('hortumlar');
+    expect($call('update_category', ['category' => 'hortumlar', 'description' => 'Bahçe ve sanayi'])['isError'])->toBeFalse();
+    expect($call('create_brand', ['name' => 'Asistan Marka'])['isError'])->toBeFalse();
+    expect($call('list_currencies', [])['isError'])->toBeFalse();
+    expect($call('list_carriers', [])['isError'])->toBeFalse();
+    expect($call('list_dealer_groups', [])['isError'])->toBeFalse();
+
+    BankAccount::query()->create(['bank_name' => 'Test Bankası', 'account_holder' => 'Örnek A.Ş.', 'iban' => 'TR120006400000112345678901', 'status' => 'active']);
+    $product = platformProduct('MCP-INV');
+    app(StockService::class)->change($product, $this->warehouse, 5, StockMovementType::In);
+    $number = $call('create_order', [
+        'account' => 'MCP01', 'payment_method' => 'bank_transfer', 'lines' => [['sku' => 'MCP-INV', 'quantity' => 1]],
+        'shipping' => ['name' => 'Depo', 'address' => 'Sanayi Cd. 1', 'city' => 'Bursa', 'district' => 'Nilüfer'],
+    ])['structuredContent']['data']['number'];
+    $order = Order::query()->where('number', $number)->sole();
+
+    // Fatura yalnız tamamlanan siparişe yazılır (panelle aynı kural).
+    expect($call('record_invoice', ['number' => $number, 'invoice_number' => 'FTR-2026-1'])['isError'])->toBeTrue();
+    $order->forceFill(['status' => OrderStatus::Completed])->save();
+    expect($call('record_invoice', ['number' => $number, 'invoice_number' => 'FTR-2026-1'])['isError'])->toBeFalse()
+        ->and($order->fresh()->invoice_number)->toBe('FTR-2026-1');
+
+    $names = collect(platformApi(platformToken($this->admin, [ApiAbilities::PRODUCTS_READ]))->postJson(route('mcp'), ['jsonrpc' => '2.0', 'id' => 2, 'method' => 'tools/list'])->json('result.tools'))->pluck('name');
+    expect($names)->toContain('list_currencies')->not->toContain('create_account', 'create_category', 'record_invoice', 'list_carriers');
+});
