@@ -109,6 +109,10 @@ class RoleService
      */
     public function create(array $data, User $causer): Role
     {
+        if (mb_strtolower(trim((string) $data['name'])) === mb_strtolower(self::SUPER_ADMIN)) {
+            throw ValidationException::withMessages(['name' => __('Bu görev adı kullanılamaz.')]);
+        }
+
         return DB::transaction(function () use ($data, $causer): Role {
             $role = Role::query()->create([
                 'name' => $data['name'],
@@ -133,6 +137,23 @@ class RoleService
      */
     public function update(Role $role, array $data, User $causer): Role
     {
+        // Super Admin rolü panelden hiç düzenlenmez (yetkisi Gate::before'dan, adıyla gelir).
+        // Sistem rollerinin adı değişmez; hiçbir rol "Super Admin" adını alamaz: aksi halde
+        // rol adlarını değiştirerek Super Admin yetkisi elde edilebilirdi.
+        if ($role->name === self::SUPER_ADMIN) {
+            throw ValidationException::withMessages(['name' => __('Super Admin görevi panelden düzenlenemez.')]);
+        }
+
+        if (isset($data['name']) && $data['name'] !== $role->name) {
+            if ($this->isSystemRole($role)) {
+                throw ValidationException::withMessages(['name' => __('Sistem görevlerinin adı değiştirilemez.')]);
+            }
+
+            if (mb_strtolower(trim($data['name'])) === mb_strtolower(self::SUPER_ADMIN)) {
+                throw ValidationException::withMessages(['name' => __('Bu görev adı kullanılamaz.')]);
+            }
+        }
+
         return DB::transaction(function () use ($role, $data, $causer): Role {
             $changes = [];
 

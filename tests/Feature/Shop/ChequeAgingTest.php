@@ -94,7 +94,32 @@ it('endorses a cheque only with a recipient and lists it through the panel', fun
         ->and($cheque->fresh()->endorsed_to)->toBe('Tedarikçi A.Ş.');
 
     $this->actingAs($this->admin)->get(route('panel.shop.cheques.index'))
-        ->assertInertia(fn (Assert $page) => $page->component('panel/shop/ledger/cheques')->has('cheques.data', 1)->where('cheques.data.0.next.0.value', 'bounced'));
+        ->assertInertia(fn (Assert $page) => $page->component('panel/shop/ledger/cheques')->has('cheques.data', 1)
+            ->where('cheques.data.0.next.0.value', 'collected')
+            ->where('cheques.data.0.next.1.value', 'bounced'));
+});
+
+it('releases the credit risk of an endorsed cheque once it is marked collected', function () {
+    ShopSettings::save(['cheques_enabled' => '1']);
+    ($this->cheque)();
+    $cheque = Cheque::query()->sole();
+    $ledger = app(LedgerService::class);
+    $service = app(ChequeService::class);
+
+    $service->changeStatus($cheque, ChequeStatus::Endorsed, $this->admin, 'Tedarikçi A.Ş.');
+    // Ciro edilen çek, vadesinde ödenene kadar riskte: bakiye −500 + çek 500 = 0.
+    expect(app(CreditService::class)->risk($this->account->fresh()))->toEqualDecimal('0.0');
+
+    $service->changeStatus($cheque->fresh(), ChequeStatus::Collected, $this->admin, note: 'Vadesinde ödendi');
+
+    expect($cheque->fresh()->status)->toBe(ChequeStatus::Collected)
+        ->and($cheque->fresh()->endorsed_to)->toBe('Tedarikçi A.Ş.')
+        // Cariye yeni kayıt yazılmaz; çek riskten düşer.
+        ->and($ledger->balance($this->account->id))->toEqualDecimal('-500.0')
+        ->and(app(CreditService::class)->risk($this->account->fresh()))->toEqualDecimal('-500.0')
+        ->and(AccountTransaction::query()->where('type', TransactionType::ChequeBounce)->exists())->toBeFalse();
+
+    expect(fn () => $service->changeStatus($cheque->fresh(), ChequeStatus::Bounced, $this->admin))->toThrow(ShopException::class);
 });
 
 it('ages open debits by their due date', function () {

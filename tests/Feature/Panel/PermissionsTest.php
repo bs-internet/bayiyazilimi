@@ -364,3 +364,33 @@ test('updating a system role permissions preserves its name', function () {
 
     expect($role->fresh()->name)->toBe('Admin');
 });
+
+test('system roles cannot be renamed and no role can take the Super Admin name', function () {
+    $admin = User::factory()->admin()->create();
+    $adminRole = Role::query()->where('name', 'Admin')->firstOrFail();
+    $custom = Role::query()->create(['name' => 'Muhasebe', 'guard_name' => 'web']);
+
+    $this->actingAs($admin)
+        ->patch(route('panel.settings.roles.update', $adminRole), ['name' => 'Yönetici', 'permissions' => []])
+        ->assertSessionHasErrors('name');
+
+    $this->actingAs($admin)
+        ->patch(route('panel.settings.roles.update', $custom), ['name' => 'super admin', 'permissions' => []])
+        ->assertSessionHasErrors('name');
+
+    expect($adminRole->fresh()->name)->toBe('Admin')
+        ->and($custom->fresh()->name)->toBe('Muhasebe');
+});
+
+test('the Super Admin role is not reachable from the panel even with its id', function () {
+    $admin = User::factory()->admin()->create();
+    $superAdmin = Role::query()->where('name', 'Super Admin')->firstOrFail();
+
+    $this->actingAs($admin)->get(route('panel.settings.roles.show', $superAdmin))->assertNotFound();
+    $this->actingAs($admin)
+        ->patch(route('panel.settings.roles.update', $superAdmin), ['name' => 'X', 'permissions' => []])
+        ->assertNotFound();
+    $this->actingAs($admin)->delete(route('panel.settings.roles.destroy', $superAdmin))->assertNotFound();
+
+    expect($superAdmin->fresh()->name)->toBe('Super Admin');
+});

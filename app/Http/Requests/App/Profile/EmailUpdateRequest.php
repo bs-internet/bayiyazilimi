@@ -19,6 +19,8 @@ class EmailUpdateRequest extends FormRequest
     public function rules(): array
     {
         return [
+            // Ele geçirilmiş oturumla e-posta değiştirilip hesap alınamasın: mevcut şifre sorulur.
+            'current_password' => ['required', 'string', 'current_password'],
             'email' => [
                 'required',
                 'string',

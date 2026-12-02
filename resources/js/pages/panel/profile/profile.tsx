@@ -179,6 +179,22 @@ export default function Profile({
                                         <InputError message={errors.email} />
                                     </div>
 
+                                    <div className="grid gap-2">
+                                        <Label htmlFor="email_current_password">
+                                            {t('Mevcut şifreniz')}
+                                        </Label>
+                                        <Input
+                                            id="email_current_password"
+                                            type="password"
+                                            name="current_password"
+                                            required
+                                            autoComplete="current-password"
+                                        />
+                                        <InputError
+                                            message={errors.current_password}
+                                        />
+                                    </div>
+
                                     <DialogFooter>
                                         <DialogClose asChild>
                                             <Button

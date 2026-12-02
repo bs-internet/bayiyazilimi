@@ -58,6 +58,9 @@ class RolesController extends Controller
 
     public function show(Role $role, RoleService $service): Response
     {
+        // Super Admin görevi panelde hiç görünmez ve düzenlenmez (kimliği bilinse de).
+        abort_if($role->name === RoleService::SUPER_ADMIN, 404);
+
         $role->loadCount('users')->load('permissions');
 
         return Inertia::render('panel/settings/roles/show', [
@@ -69,6 +72,8 @@ class RolesController extends Controller
 
     public function update(UpdateRoleRequest $request, Role $role, RoleService $service): RedirectResponse
     {
+        abort_if($role->name === RoleService::SUPER_ADMIN, 404);
+
         /** @var User $causer */
         $causer = $request->user();
 
@@ -92,6 +97,8 @@ class RolesController extends Controller
 
     public function destroy(Request $request, Role $role, RoleService $service): RedirectResponse
     {
+        abort_if($role->name === RoleService::SUPER_ADMIN, 404);
+
         /** @var User $causer */
         $causer = $request->user();
 

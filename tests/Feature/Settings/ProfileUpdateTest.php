@@ -8,6 +8,7 @@ use App\Models\Language;
 use App\Models\User;
 use App\Notifications\App\Profile\PreferencesUpdatedNotification as AppPreferencesUpdatedNotification;
 use App\Notifications\App\Profile\ProfileUpdatedNotification as AppProfileUpdatedNotification;
+use App\Notifications\Auth\EmailChangedNotification;
 use App\Notifications\Auth\VerifyEmailNotification;
 use App\Notifications\Panel\Profile\PreferencesUpdatedNotification as PanelPreferencesUpdatedNotification;
 use App\Notifications\Panel\Profile\ProfileUpdatedNotification as PanelProfileUpdatedNotification;
@@ -132,11 +133,13 @@ test('app email address can be updated from the separate email endpoint', functi
     Notification::fake();
 
     $user = User::factory()->member()->create();
+    $previous = $user->email;
 
     $response = $this
         ->actingAs($user)
         ->put(route('app.profile.email.update'), [
             'email' => 'new-app-email@example.com',
+            'current_password' => 'password',
         ]);
 
     $response
@@ -149,6 +152,10 @@ test('app email address can be updated from the separate email endpoint', functi
     expect($user->email_verified_at)->toBeNull();
 
     Notification::assertSentTo($user, VerifyEmailNotification::class);
+    Notification::assertSentOnDemand(
+        EmailChangedNotification::class,
+        fn (EmailChangedNotification $notification, array $channels, object $notifiable): bool => $notifiable->routes['mail'] === $previous,
+    );
     Notification::assertSentTo(
         $user,
         AppProfileUpdatedNotification::class,
@@ -169,11 +176,13 @@ test('panel email address can be updated from the separate email endpoint', func
     Notification::fake();
 
     $user = User::factory()->admin()->create();
+    $previous = $user->email;
 
     $response = $this
         ->actingAs($user)
         ->put(route('panel.profile.email.update'), [
             'email' => 'new-panel-email@example.com',
+            'current_password' => 'password',
         ]);
 
     $response
@@ -186,6 +195,10 @@ test('panel email address can be updated from the separate email endpoint', func
     expect($user->email_verified_at)->toBeNull();
 
     Notification::assertSentTo($user, VerifyEmailNotification::class);
+    Notification::assertSentOnDemand(
+        EmailChangedNotification::class,
+        fn (EmailChangedNotification $notification, array $channels, object $notifiable): bool => $notifiable->routes['mail'] === $previous,
+    );
     Notification::assertSentTo(
         $user,
         PanelProfileUpdatedNotification::class,
@@ -299,3 +312,24 @@ test('panel preferences can be updated', function () {
             ->exists()
     )->toBeTrue();
 });
+
+test('email cannot be changed without the current password', function (string $type, string $route) {
+    Notification::fake();
+
+    $user = User::factory()->{$type}()->create();
+    $previous = $user->email;
+
+    $this->actingAs($user)
+        ->put(route($route), ['email' => 'hijack@example.com'])
+        ->assertSessionHasErrors('current_password');
+
+    $this->actingAs($user)
+        ->put(route($route), ['email' => 'hijack@example.com', 'current_password' => 'yanlis-sifre'])
+        ->assertSessionHasErrors('current_password');
+
+    expect($user->refresh()->email)->toBe($previous);
+    Notification::assertNothingSent();
+})->with([
+    'app' => ['member', 'app.profile.email.update'],
+    'panel' => ['admin', 'panel.profile.email.update'],
+]);

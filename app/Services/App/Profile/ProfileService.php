@@ -32,12 +32,14 @@ class ProfileService
     public function updateEmail(User $user, string $email): User
     {
         return DB::transaction(function () use ($user, $email): User {
+            $previous = (string) $user->email;
+
             $user->forceFill([
                 'email' => $email,
                 'email_verified_at' => null,
             ])->save();
 
-            ProfileUpdatedEvent::dispatch($user, emailChanged: true);
+            ProfileUpdatedEvent::dispatch($user, emailChanged: true, previousEmail: $previous);
 
             return $user;
         });

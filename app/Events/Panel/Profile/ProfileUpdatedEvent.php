@@ -16,5 +16,7 @@ class ProfileUpdatedEvent
     public function __construct(
         public readonly User $updatedBy,
         public readonly bool $emailChanged = false,
+        // E-posta değiştiyse eski adres: değişiklik uyarısı oraya gider.
+        public readonly ?string $previousEmail = null,
     ) {}
 }

@@ -38,7 +38,8 @@ enum ChequeStatus: string
         return match ($this) {
             self::Portfolio => [self::Deposited, self::Endorsed, self::Collected, self::Returned, self::Bounced],
             self::Deposited => [self::Collected, self::Bounced, self::Portfolio],
-            self::Endorsed => [self::Bounced],
+            // Ciro edilen çekin vadesinde karşılığı ödenince "tahsil edildi" yapılır; yoksa riskten hiç çıkmazdı.
+            self::Endorsed => [self::Collected, self::Bounced],
             self::Collected, self::Bounced, self::Returned => [],
         };
     }
