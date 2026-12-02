@@ -524,7 +524,7 @@ export default function CarrierEdit({ carrier }: Props) {
                                             name="is_default"
                                             label={t('Varsayılan firma')}
                                             description={t(
-                                                'Sepette ilk seçili gelen firma.',
+                                                'Sepette ilk seçili gelen firma. İsteğe bağlı; pasif firma varsayılan olamaz.',
                                             )}
                                             defaultChecked={carrier.is_default}
                                         />

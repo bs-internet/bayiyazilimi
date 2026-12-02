@@ -258,7 +258,7 @@ final class ModuleServiceProvider extends ServiceProvider
             'href' => route('panel.settings.users.index'),
             'icon' => 'squareUser',
             'permission' => 'panel.settings.users.index',
-            'order' => 20,
+            'order' => 40,
             // Alt öğeler (kullanıcılar, roller, yetkiler) bölüm sayfasının iç menüsündedir.
             'collapsible' => false,
             'items' => [

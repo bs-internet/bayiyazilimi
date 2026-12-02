@@ -17,12 +17,15 @@ type Props = {
     payerOptions: Option<string>[];
     /** Vitrin açık mı? Açıksa ziyaretçi / mağaza müşterisi kuralı gösterilir. */
     storefront: boolean;
+    /** Sepette ilk seçili gelen aktif firma; yoksa null (sabit ücret geçerli). */
+    activeCarrier: string | null;
 };
 
 export default function ShippingSettings({
     settings: s,
     payerOptions,
     storefront,
+    activeCarrier,
 }: Props) {
     return (
         <>
@@ -65,7 +68,7 @@ export default function ShippingSettings({
                                         defaultValue={s.shipping_payer}
                                         error={errors.shipping_payer}
                                         description={t(
-                                            'Alıcı ödemeli: kargo sipariş toplamına eklenmez, alıcı teslimatta kargo firmasına öder.',
+                                            'Siparişe eklenir: kargoyu siz gönderirsiniz, ücreti bayiden siparişle alınır. Ücretsiz: kargoyu siz ödersiniz. Alıcı ödemeli: ücret siparişe eklenmez, bayi teslimatta kargo firmasına öder.',
                                         )}
                                         required
                                     />
@@ -89,9 +92,19 @@ export default function ShippingSettings({
                                         min={0}
                                         defaultValue={s.shipping_fee}
                                         error={errors.shipping_fee}
-                                        description={t(
-                                            'Yalnızca aktif kargo firması yokken kullanılır. 0 = ücretsiz.',
-                                        )}
+                                        description={
+                                            activeCarrier
+                                                ? t(
+                                                      'Şu an kullanılmıyor: ücret :carrier desi tablosundan hesaplanıyor. Aktif kargo firması kalmazsa bu ücret kullanılır.',
+                                                      {
+                                                          carrier:
+                                                              activeCarrier,
+                                                      },
+                                                  )
+                                                : t(
+                                                      'Aktif kargo firması yok: her siparişe bu ücret eklenir. 0 = ücretsiz.',
+                                                  )
+                                        }
                                     />
                                     <TextField
                                         name="default_product_desi"

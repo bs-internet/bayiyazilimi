@@ -183,7 +183,7 @@ final class ShopMenu
             'href' => route('panel.shop.sales.index'),
             'icon' => 'creditCard',
             'permission' => 'panel.shop.sales-settings.edit',
-            'order' => 33,
+            'order' => 12,
             'collapsible' => false,
             'items' => [
                 ['key' => 'panel.shop.sales.index', 'title' => __('Genel Bakış'), 'href' => route('panel.shop.sales.index'), 'icon' => 'layoutGrid', 'order' => 0],
@@ -235,7 +235,7 @@ final class ShopMenu
             'href' => route('panel.shop.shipping.index'),
             'icon' => 'truck',
             'permission' => 'panel.shop.shipping-settings.edit',
-            'order' => 35,
+            'order' => 14,
             'collapsible' => false,
             'items' => [
                 ['key' => 'panel.shop.shipping.index', 'title' => __('Genel Bakış'), 'href' => route('panel.shop.shipping.index'), 'icon' => 'layoutGrid', 'order' => 0],

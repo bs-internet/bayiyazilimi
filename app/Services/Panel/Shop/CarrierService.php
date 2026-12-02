@@ -33,16 +33,13 @@ class CarrierService
             $isNew = $carrier === null;
             $carrier ??= new Carrier;
 
-            // Varsayılan firma, işareti kaldırılarak varsayılansız bırakılamaz: başka bir
-            // firma varsayılan yapılınca bu kendiliğinden düşer.
-            if (! $isNew && $carrier->is_default) {
-                $data['is_default'] = true;
-            }
-
+            // Varsayılan işaret isteğe bağlıdır (yoksa sepette sıradaki ilk aktif firma seçili
+            // gelir). Pasif firma varsayılan olamaz: pasifleşince işaret kendiliğinden kalkar.
+            // Aktif firma kalmazsa kargo ücreti Kargo Ayarları'ndaki sabit ücrettir.
             $status = $data['status'] ?? Status::Active->value;
 
-            if (($data['is_default'] ?? false) && ($status instanceof Status ? $status : Status::from((string) $status)) === Status::Passive) {
-                throw new ShopException(__('Varsayılan kargo firması pasif olamaz.'));
+            if (($status instanceof Status ? $status : Status::from((string) $status)) === Status::Passive) {
+                $data['is_default'] = false;
             }
 
             $carrier->fill($data);
@@ -61,21 +58,18 @@ class CarrierService
 
     public function toggleStatus(Carrier $carrier, User $causer): void
     {
-        if ($carrier->is_default && $carrier->status === Status::Active) {
-            throw new ShopException(__('Varsayılan kargo firması pasifleştirilemez; önce başka bir firmayı varsayılan yapın.'));
-        }
-
         $this->catalog->toggleStatus($carrier, 'carrier', $carrier->name, $causer);
+
+        // Pasifleşen varsayılan firmanın işareti kalkar.
+        if ($carrier->status === Status::Passive && $carrier->is_default) {
+            $carrier->forceFill(['is_default' => false])->save();
+        }
     }
 
     public function delete(Carrier $carrier, User $causer): void
     {
         if (Order::query()->where('carrier_id', $carrier->id)->exists()) {
             throw new ShopException(__(':name siparişlerde kullanıldığı için silinemez (pasifleştirebilirsiniz).', ['name' => $carrier->name]));
-        }
-
-        if ($carrier->is_default) {
-            throw new ShopException(__('Varsayılan kargo firması silinemez.'));
         }
 
         DB::transaction(function () use ($carrier, $causer) {

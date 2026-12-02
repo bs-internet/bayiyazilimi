@@ -8,6 +8,7 @@ use App\Enums\Shop\ShippingPayer;
 use App\Events\Shop\CatalogChangedEvent;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Panel\Shop\UpdateShippingSettingsRequest;
+use App\Services\Shop\ShippingService;
 use App\Services\Shop\ShopSettings;
 use App\Support\Shop\Storefront;
 use Illuminate\Http\RedirectResponse;
@@ -22,12 +23,15 @@ use Inertia\Response;
  */
 class ShippingSettingsController extends Controller
 {
-    public function edit(): Response
+    public function edit(ShippingService $shipping): Response
     {
         return Inertia::render('panel/shop/shipping/settings', [
             'settings' => array_intersect_key(ShopSettings::all(), array_flip(ShopSettings::SHIPPING_KEYS)),
             'payerOptions' => ShippingPayer::options(),
             'storefront' => Storefront::enabled(),
+            // Sabit ücret yalnız aktif firma yokken kullanılır; ekranda hangi firmanın
+            // tablosunun geçerli olduğu gösterilir.
+            'activeCarrier' => $shipping->defaultCarrier()?->name,
         ]);
     }
 

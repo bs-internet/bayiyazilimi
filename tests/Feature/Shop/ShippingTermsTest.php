@@ -247,3 +247,26 @@ it('sets dealer group and dealer rules from the shipping section pages', functio
     $this->actingAs($this->admin)->put(route('panel.shop.shipping.dealers.update', $this->account->id), ['shipping_payer' => 'nobody'])
         ->assertSessionHasErrors('shipping_payer');
 });
+
+it('lets the default carrier be unset or deactivated and falls back to the fixed fee', function () {
+    ShopSettings::save(['shipping_fee' => '75']);
+
+    // Varsayılan işareti kaldırılabilir; firma aktif kaldıkça ücret desi tablosundan gelir.
+    $this->actingAs($this->admin)->post(route('panel.shop.carriers.update', $this->carrier->id), [
+        'name' => $this->carrier->name, 'code' => $this->carrier->code, 'status' => 'active', 'is_default' => '0',
+        'extra_desi_price' => '0', 'prices_include_tax' => '1',
+    ])->assertSessionHasNoErrors();
+    expect($this->carrier->fresh()->is_default)->toBeFalse()
+        ->and(($this->place)()->shipping_total)->toBeMoney('100.00');
+
+    // Varsayılan firma pasifleştirilebilir; işareti kalkar, aktif firma kalmayınca sabit ücret geçerlidir.
+    $this->carrier->update(['is_default' => true]);
+    $this->actingAs($this->admin)->patch(route('panel.shop.carriers.status', $this->carrier->id), ['status' => 'passive'])
+        ->assertSessionHasNoErrors();
+    expect($this->carrier->fresh())->status->toBe(Status::Passive)->is_default->toBeFalse()
+        ->and(app(ShippingService::class)->defaultCarrier())->toBeNull()
+        ->and(app(ShippingService::class)->quote(collect([['product' => $this->product, 'quantity' => 1]]), null, '1200', $this->try))->toBeMoney('75.00');
+
+    $this->actingAs($this->admin)->get(route('panel.shop.shipping-settings.edit'))
+        ->assertInertia(fn (Assert $page) => $page->where('activeCarrier', null));
+});

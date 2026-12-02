@@ -1,9 +1,9 @@
-import { Head, Link } from '@inertiajs/react';
-import { Pencil, UsersRound } from 'lucide-react';
+import { Head, Link, router } from '@inertiajs/react';
+import { Check, UsersRound } from 'lucide-react';
+import { useState } from 'react';
 
 import { Page, PageTitle, TableCard } from '@/components/admin/page';
-import { ShippingRuleDialog } from '@/components/shop/shipping-rule-dialog';
-import { Button } from '@/components/ui/button';
+import InputError from '@/components/input-error';
 import {
     Empty,
     EmptyDescription,
@@ -11,6 +11,15 @@ import {
     EmptyMedia,
     EmptyTitle,
 } from '@/components/ui/empty';
+import { Input } from '@/components/ui/input';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
+import { Spinner } from '@/components/ui/spinner';
 import {
     Table,
     TableBody,
@@ -28,14 +37,16 @@ import {
 } from '@/routes/panel/shop/shipping/groups';
 import type { Option, ShippingTermsValues } from '@/types';
 
+type Group = {
+    id: string;
+    name: string;
+    dealers_count: number;
+    rule: string | null;
+    shipping: ShippingTermsValues;
+};
+
 type Props = {
-    groups: {
-        id: string;
-        name: string;
-        dealers_count: number;
-        rule: string | null;
-        shipping: ShippingTermsValues;
-    }[];
+    groups: Group[];
     /** Genel kuralın etiketi (ör. "Siparişe eklenir"). */
     general: string;
     shippingOptions: Option<string>[];
@@ -55,7 +66,7 @@ export default function ShippingGroups({
                     compact
                     title={t('Bayi Grubu Kuralları')}
                     description={t(
-                        'Gruptaki bütün bayilere uygulanan kargo kuralı. Kuralı olmayan grup genel kuralı (:general) kullanır; bayiye özel kural gruptakinin önüne geçer.',
+                        'Gruptaki bütün bayilere uygulanan kargo kuralı; değişiklik hemen kaydedilir. Boş bırakılan alan genel kuraldan (:general) gelir; bayiye özel kural gruptakinin önüne geçer.',
                         { general },
                     )}
                 />
@@ -84,57 +95,22 @@ export default function ShippingGroups({
                             <TableHeader>
                                 <TableRow>
                                     <TableHead>{t('Grup')}</TableHead>
-                                    <TableHead>{t('Kargo kuralı')}</TableHead>
+                                    <TableHead className="w-64">
+                                        {t('Kargo ücreti')}
+                                    </TableHead>
+                                    <TableHead className="w-56">
+                                        {t('Ücretsiz kargo eşiği')}
+                                    </TableHead>
                                     <TableHead className="w-0" />
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
                                 {groups.map((g) => (
-                                    <TableRow key={g.id}>
-                                        <TableCell>
-                                            <span className="font-medium">
-                                                {g.name}
-                                            </span>{' '}
-                                            <span className="text-muted-foreground">
-                                                {t(':count bayi', {
-                                                    count: String(
-                                                        g.dealers_count,
-                                                    ),
-                                                })}
-                                            </span>
-                                        </TableCell>
-                                        <TableCell>
-                                            {g.rule ?? (
-                                                <span className="text-muted-foreground">
-                                                    {t('Genel kural')}
-                                                </span>
-                                            )}
-                                        </TableCell>
-                                        <TableCell>
-                                            <ShippingRuleDialog
-                                                key={`${g.id}-${JSON.stringify(g.shipping)}`}
-                                                title={t('Kargo kuralı')}
-                                                description={t(
-                                                    ':name grubundaki bayilere uygulanır.',
-                                                    { name: g.name },
-                                                )}
-                                                values={g.shipping}
-                                                options={shippingOptions}
-                                                form={updateGroup.form(g.id)}
-                                                trigger={
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="icon-sm"
-                                                        aria-label={t(
-                                                            'Düzenle',
-                                                        )}
-                                                    >
-                                                        <Pencil />
-                                                    </Button>
-                                                }
-                                            />
-                                        </TableCell>
-                                    </TableRow>
+                                    <GroupRow
+                                        key={g.id}
+                                        group={g}
+                                        options={shippingOptions}
+                                    />
                                 ))}
                             </TableBody>
                         </Table>
@@ -142,6 +118,126 @@ export default function ShippingGroups({
                 )}
             </Page>
         </>
+    );
+}
+
+const INHERIT = '__inherit';
+
+/** Grup satırı: kargo ücreti seçilince, eşik alandan çıkınca ya da Enter'da kaydedilir. */
+function GroupRow({
+    group: g,
+    options,
+}: {
+    group: Group;
+    options: Option<string>[];
+}) {
+    const [payer, setPayer] = useState(g.shipping.shipping_payer ?? INHERIT);
+    const [threshold, setThreshold] = useState(
+        g.shipping.free_shipping_threshold ?? '',
+    );
+    const [saving, setSaving] = useState(false);
+    const [saved, setSaved] = useState(false);
+    const [errors, setErrors] = useState<Record<string, string>>({});
+    // Ücretsiz / alıcı ödemeli kuralda eşik anlamsızdır.
+    const noThreshold = payer === 'seller' || payer === 'receiver';
+
+    const save = (data: Partial<Record<keyof ShippingTermsValues, string>>) => {
+        router.put(updateGroup.url(g.id), data, {
+            preserveScroll: true,
+            preserveState: true,
+            onStart: () => {
+                setSaving(true);
+                setSaved(false);
+            },
+            onSuccess: () => {
+                setErrors({});
+                setSaved(true);
+            },
+            onError: (e) => setErrors(e),
+            onFinish: () => setSaving(false),
+        });
+    };
+
+    const saveThreshold = () => {
+        if (threshold !== (g.shipping.free_shipping_threshold ?? '')) {
+            save({ free_shipping_threshold: threshold });
+        }
+    };
+
+    return (
+        <TableRow>
+            <TableCell>
+                <span className="font-medium">{g.name}</span>{' '}
+                <span className="text-muted-foreground">
+                    {t(':count bayi', { count: String(g.dealers_count) })}
+                </span>
+            </TableCell>
+            <TableCell>
+                <Select
+                    value={payer}
+                    onValueChange={(value) => {
+                        setPayer(value);
+                        save({
+                            shipping_payer: value === INHERIT ? '' : value,
+                        });
+                    }}
+                    disabled={saving}
+                >
+                    <SelectTrigger
+                        className="w-full"
+                        aria-label={t('Kargo ücreti')}
+                    >
+                        <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value={INHERIT}>
+                            {t('Genel kural')}
+                        </SelectItem>
+                        {options.map((o) => (
+                            <SelectItem key={o.value} value={o.value}>
+                                {o.label}
+                            </SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
+                <InputError message={errors.shipping_payer} />
+            </TableCell>
+            <TableCell>
+                <Input
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    aria-label={t('Ücretsiz kargo eşiği')}
+                    placeholder={noThreshold ? '—' : t('Genel kural')}
+                    value={noThreshold ? '' : threshold}
+                    disabled={noThreshold || saving}
+                    onChange={(e) => {
+                        setThreshold(e.target.value);
+                        setSaved(false);
+                    }}
+                    onBlur={saveThreshold}
+                    onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                            e.preventDefault();
+                            saveThreshold();
+                        }
+                    }}
+                />
+                <InputError message={errors.free_shipping_threshold} />
+            </TableCell>
+            <TableCell>
+                <span className="flex size-5 items-center justify-center">
+                    {saving ? (
+                        <Spinner />
+                    ) : saved ? (
+                        <Check
+                            className="size-4 text-emerald-600"
+                            aria-label={t('Kaydedildi')}
+                        />
+                    ) : null}
+                </span>
+            </TableCell>
+        </TableRow>
     );
 }
 

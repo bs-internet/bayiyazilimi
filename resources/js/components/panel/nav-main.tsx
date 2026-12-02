@@ -29,6 +29,7 @@ import {
 } from '@/components/ui/sidebar';
 import { useCurrentUrl } from '@/hooks/use-current-url';
 import { resolveNavIcon } from '@/lib/navigation-icons';
+import { toUrl } from '@/lib/utils';
 import type { NavItem } from '@/types';
 
 // Icon string anahtarını Lucide bileşenine çözüp createElement ile render eder.
@@ -47,7 +48,7 @@ export function NavMain({
     label: string;
     items: NavItem[];
 }) {
-    const { isCurrentUrl } = useCurrentUrl();
+    const { isCurrentUrl, currentUrl } = useCurrentUrl();
     const { state, isMobile } = useSidebar();
     const isCollapsed = state === 'collapsed' && !isMobile;
 
@@ -69,6 +70,22 @@ export function NavMain({
         );
     };
 
+    // Bölüm öğesi alt sayfalarından birindeyken etkindir; birden çok bölümün alt
+    // sayfası adrese uyuyorsa (Tanımlamalar `/tools/definitions` ile Vergi Oranları
+    // `/tools/definitions/taxes`) yalnız en uzun (en özgül) eşleşen kazanır.
+    const pathOf = (href: NavItem['href']): string => {
+        const raw = toUrl(href);
+
+        return raw.startsWith('http') ? new URL(raw).pathname : raw;
+    };
+    const matchesPath = (path: string): boolean =>
+        currentUrl === path || currentUrl.startsWith(`${path}/`);
+    const bestSectionPath = visible
+        .flatMap((item) => item.items ?? [])
+        .map((subItem) => pathOf(subItem.href))
+        .filter(matchesPath)
+        .reduce((best, path) => (path.length > best.length ? path : best), '');
+
     return (
         <SidebarGroup>
             <SidebarGroupLabel>{label}</SidebarGroupLabel>
@@ -83,9 +100,12 @@ export function NavMain({
                     if (!hasChildren || item.collapsible === false) {
                         const isActive =
                             isItemActive(item) ||
-                            item.items?.some((subItem) =>
-                                isCurrentUrl(subItem.href, undefined, true),
-                            ) === true;
+                            (bestSectionPath !== '' &&
+                                item.items?.some(
+                                    (subItem) =>
+                                        pathOf(subItem.href) ===
+                                        bestSectionPath,
+                                ) === true);
 
                         return (
                             <SidebarMenuItem key={key}>
