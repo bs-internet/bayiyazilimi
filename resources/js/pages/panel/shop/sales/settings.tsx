@@ -19,6 +19,9 @@ type Props = {
     settings: Record<string, string | null>;
     /** Vitrin kurulu mu? Yoksa ziyaretçi / müşteri fiyat gösterimi gizli. */
     storefront: boolean;
+    /** Ana para birimi (en düşük tutarlar bu birimdedir). */
+    currency: string;
+    methods: { key: string; label: string; min_amount: string | null }[];
 };
 
 const PRICE_DISPLAY_OPTIONS: ShopOption[] = [
@@ -26,7 +29,22 @@ const PRICE_DISPLAY_OPTIONS: ShopOption[] = [
     { value: 'net', label: t('KDV hariç (girildiği gibi)') },
 ];
 
-export default function SalesSettings({ settings: s, storefront }: Props) {
+/** Bilinen yöntemler için alanın altındaki örnek (eklenti yöntemlerinde yok). */
+const MIN_AMOUNT_HINTS: Record<string, string> = {
+    on_account: t(
+        'Ör. 5.000 yazarsanız bu tutarın altındaki siparişe vade açılmaz; bayi peşin (havale, kart) öder. Kredi limiti dolmamış olsa bile geçerlidir.',
+    ),
+    bank_transfer: t(
+        'Ör. küçük tutarlı havaleleri tek tek takip etmek istemiyorsanız; bu tutarın altında bayi kartla ya da vadeli öder.',
+    ),
+};
+
+export default function SalesSettings({
+    settings: s,
+    storefront,
+    currency,
+    methods,
+}: Props) {
     return (
         <>
             <Head title={t('Satış Ayarları')} />
@@ -36,7 +54,7 @@ export default function SalesSettings({ settings: s, storefront }: Props) {
                     compact
                     title={t('Satış Ayarları')}
                     description={t(
-                        'Fiyatların KDV dahil / hariç gösterimi, teklif geçerlilik ve iade talebi süreleri.',
+                        'Fiyatların KDV dahil / hariç gösterimi, teklif geçerlilik ve iade talebi süreleri, sipariş bildirimi ve ödeme yöntemlerinin en düşük tutarı.',
                     )}
                 />
 
@@ -133,6 +151,37 @@ export default function SalesSettings({ settings: s, storefront }: Props) {
                                         'Sanal pos bağlanmadan önce kartla ödeme akışını (ödeme sayfası → kart ekranı) gösterir. Ödeme almaz: müşteri "Ödeme Yap"a basınca uyarı görür, sipariş ödeme bekler ve süresi dolunca kapanır. Sanal pos kurulunca kapatın.',
                                     )}
                                 />
+                            </SectionCard>
+
+                            <SectionCard
+                                title={t(
+                                    'Ödeme yöntemleri için en düşük tutar',
+                                )}
+                                description={t(
+                                    'Sipariş tutarı (KDV dahil, :currency) burada yazan tutarın altındaysa o ödeme yöntemi ödeme ekranında hiç gösterilmez; bayi kalan yöntemlerden birini seçer. Boş bırakılan yöntemde sınır yoktur. Kredi limitinden farklıdır: limit bayinin toplam borcunu üstten sınırlar, bu ayar tek siparişin tutarını alttan sınırlar. Bütün yöntemlere tutar yazarsanız en küçüğünün altında sipariş verilemez.',
+                                    { currency },
+                                )}
+                            >
+                                <div className="grid gap-4 md:grid-cols-2">
+                                    {methods.map((m) => (
+                                        <TextField
+                                            key={m.key}
+                                            name={`min_amounts[${m.key}]`}
+                                            label={m.label}
+                                            type="number"
+                                            min={0}
+                                            step="0.01"
+                                            defaultValue={m.min_amount ?? ''}
+                                            placeholder={t('Sınır yok')}
+                                            description={
+                                                MIN_AMOUNT_HINTS[m.key]
+                                            }
+                                            error={
+                                                errors[`min_amounts.${m.key}`]
+                                            }
+                                        />
+                                    ))}
+                                </div>
                             </SectionCard>
 
                             <div className="flex justify-end">

@@ -21,8 +21,6 @@ import { edit, update } from '@/routes/panel/shop/ledger-settings';
 import { index as salesIndex } from '@/routes/panel/shop/sales';
 
 type Props = {
-    currency: string;
-    methods: { key: string; label: string; min_amount: string | null }[];
     dueWarningDays: number;
     chequesEnabled: boolean;
     chequeWarningDays: number;
@@ -65,8 +63,6 @@ function ToggleCell({
 }
 
 export default function LedgerSettings({
-    currency,
-    methods,
     dueWarningDays,
     chequesEnabled,
     chequeWarningDays,
@@ -92,7 +88,7 @@ export default function LedgerSettings({
                     compact
                     title={t('Cari Ayarları')}
                     description={t(
-                        'Ödeme yöntemlerinin en düşük sipariş tutarı, vade uyarısı ve çek / senet portföyü. Peşin / vadeli çalışma, limit ve vade bayi gruplarında (bayi bazında değiştirilebilir).',
+                        'Vade uyarısı, vade ve ödeme bağlantısı hatırlatmaları, kredi limitinin bayiye gösterilmesi ve çek / senet portföyü. Peşin / vadeli çalışma, kredi limiti ve vade günü bayi gruplarında tanımlanır (bayi bazında değiştirilebilir).',
                     )}
                 />
 
@@ -103,32 +99,6 @@ export default function LedgerSettings({
                 >
                     {({ processing, errors }) => (
                         <>
-                            <SectionCard
-                                title={t('Ödeme yöntemleri')}
-                                description={t(
-                                    'Yöntemin sunulduğu en düşük sipariş tutarı (:currency, KDV dahil). Boş: sınır yok.',
-                                    { currency },
-                                )}
-                            >
-                                <FieldGroup>
-                                    {methods.map((m) => (
-                                        <TextField
-                                            key={m.key}
-                                            name={`min_amounts[${m.key}]`}
-                                            label={m.label}
-                                            type="number"
-                                            min={0}
-                                            step="0.01"
-                                            defaultValue={m.min_amount ?? ''}
-                                            placeholder={t('Sınır yok')}
-                                            error={
-                                                errors[`min_amounts.${m.key}`]
-                                            }
-                                        />
-                                    ))}
-                                </FieldGroup>
-                            </SectionCard>
-
                             <SectionCard title={t('Vade')}>
                                 <FieldGroup>
                                     <TextField

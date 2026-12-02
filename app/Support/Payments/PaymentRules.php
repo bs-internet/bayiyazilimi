@@ -11,7 +11,7 @@ use Brick\Math\BigDecimal;
 
 /**
  * Sürücüden bağımsız yöntem kuralları: müşterinin izinli ödeme yöntemleri
- * (bayi / bayi grubu) ve yönteme göre en düşük sipariş tutarı (Cari Ayarları,
+ * (bayi / bayi grubu) ve yönteme göre en düşük sipariş tutarı (Satış Ayarları,
  * ana para biriminde).
  */
 final class PaymentRules

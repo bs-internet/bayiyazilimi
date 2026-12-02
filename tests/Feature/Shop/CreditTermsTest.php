@@ -159,9 +159,13 @@ it('saves credit terms on the dealer group and the dealer, and the ledger settin
     $this->actingAs($this->admin)->get(route('panel.members.show', $this->member->id))
         ->assertInertia(fn (Assert $page) => $page->where('user.data.effective_terms.terms', 'credit')->where('termOptions.methods', fn ($methods) => collect($methods)->pluck('value')->intersect(['bank_transfer', 'on_account'])->count() === 2));
 
-    $this->actingAs($this->admin)->put(route('panel.shop.ledger-settings.update'), [
-        'min_amounts' => ['bank_transfer' => '250', 'on_account' => ''], 'due_warning_days' => '10',
+    // En düşük tutar Satış Ayarları'ndadır; Cari Ayarları kaydı ona dokunmaz.
+    $this->actingAs($this->admin)->put(route('panel.shop.sales-settings.update'), [
+        'dealer_price_display' => 'gross', 'quote_valid_days' => '15', 'return_days' => '14',
+        'min_amounts' => ['bank_transfer' => '250', 'on_account' => ''],
     ])->assertSessionHasNoErrors();
+    $this->actingAs($this->admin)->put(route('panel.shop.ledger-settings.update'), ['due_warning_days' => '10'])
+        ->assertSessionHasNoErrors();
 
     expect(json_decode((string) ShopSettings::get('payment_min_amounts'), true))->toBe(['bank_transfer' => '250.00'])
         ->and(ShopSettings::bool('cheques_enabled'))->toBeFalse();

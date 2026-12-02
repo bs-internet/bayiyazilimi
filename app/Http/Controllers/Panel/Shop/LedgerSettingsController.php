@@ -9,10 +9,6 @@ use App\Events\Shop\CatalogChangedEvent;
 use App\Http\Controllers\Controller;
 use App\Models\Cheque;
 use App\Services\Shop\ShopSettings;
-use App\Support\Money;
-use App\Support\Payments\PaymentGateway;
-use App\Support\Payments\PaymentRegistry;
-use App\Support\Payments\PaymentRules;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -20,23 +16,15 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Satış ve Ödeme › Cari Ayarları: ödeme yöntemlerinin en düşük
- * sipariş tutarı, vade uyarısı ve e-posta hatırlatması, bayiye kredi limiti
- * gösterimi ve çek / senet portföyü (varsayılan kapalı).
+ * Satış ve Ödeme › Cari Ayarları: vade uyarısı ve e-posta hatırlatması, ödeme
+ * bağlantısı hatırlatması, bayiye kredi limiti gösterimi ve çek / senet portföyü
+ * (varsayılan kapalı). Ödeme yöntemlerinin en düşük tutarı Satış Ayarları'ndadır.
  */
 class LedgerSettingsController extends Controller
 {
-    public function edit(PaymentRegistry $payments): Response
+    public function edit(): Response
     {
-        $mins = PaymentRules::minAmounts();
-
         return Inertia::render('panel/shop/sales/ledger/index', [
-            'currency' => Money::baseCode(),
-            'methods' => array_values(array_map(fn (PaymentGateway $g) => [
-                'key' => $g->key(),
-                'label' => $g->label(),
-                'min_amount' => $mins[$g->key()] ?? null,
-            ], $payments->all())),
             'dueWarningDays' => ShopSettings::int('due_warning_days'),
             'chequesEnabled' => ShopSettings::bool('cheques_enabled'),
             'chequeWarningDays' => ShopSettings::int('cheque_warning_days'),
@@ -50,16 +38,14 @@ class LedgerSettingsController extends Controller
         ]);
     }
 
-    public function update(Request $request, PaymentRegistry $payments): RedirectResponse
+    public function update(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'min_amounts' => ['nullable', 'array'],
-            'min_amounts.*' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
             'due_warning_days' => ['required', 'integer', 'min:0', 'max:365'],
             'cheque_warning_days' => ['nullable', 'integer', 'min:0', 'max:365'],
             'overdue_reminder_repeat_days' => ['nullable', 'integer', 'min:0', 'max:365'],
             'payment_link_reminder_days' => ['nullable', 'integer', 'min:0', 'max:60'],
-        ], [], ['payment_link_reminder_days' => __('ödeme bağlantısı hatırlatma süresi'), 'min_amounts.*' => __('en düşük tutar'), 'due_warning_days' => __('vade uyarı süresi'), 'cheque_warning_days' => __('çek / senet uyarı süresi'), 'overdue_reminder_repeat_days' => __('hatırlatma aralığı')]);
+        ], [], ['payment_link_reminder_days' => __('ödeme bağlantısı hatırlatma süresi'), 'due_warning_days' => __('vade uyarı süresi'), 'cheque_warning_days' => __('çek / senet uyarı süresi'), 'overdue_reminder_repeat_days' => __('hatırlatma aralığı')]);
 
         // Portföyde (tahsil edilmemiş) çek / senet varken özellik kapatılamaz: kapanınca
         // portföy ekranı gizlenir ve bu evraklar yönetilemez hale gelir.
@@ -70,16 +56,7 @@ class LedgerSettingsController extends Controller
             ]);
         }
 
-        $mins = [];
-
-        foreach ($data['min_amounts'] ?? [] as $key => $value) {
-            if ($payments->has((string) $key) && is_numeric($value) && Money::decimal((string) $value)->isPositive()) {
-                $mins[$key] = Money::str((string) $value);
-            }
-        }
-
         ShopSettings::save([
-            'payment_min_amounts' => json_encode($mins, JSON_THROW_ON_ERROR),
             'due_warning_days' => (string) (int) $data['due_warning_days'],
             'cheques_enabled' => $request->boolean('cheques_enabled'),
             'cheque_warning_days' => (string) (int) ($data['cheque_warning_days'] ?? ShopSettings::int('cheque_warning_days')),
