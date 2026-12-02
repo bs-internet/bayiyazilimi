@@ -30,6 +30,7 @@ type Props = {
     upcomingAdminEnabled: boolean;
     overdueAdminEnabled: boolean;
     overdueReminderRepeatDays: number;
+    paymentLinkReminderDays: number;
     showCreditLimit: boolean;
 };
 
@@ -73,6 +74,7 @@ export default function LedgerSettings({
     upcomingAdminEnabled,
     overdueAdminEnabled,
     overdueReminderRepeatDays,
+    paymentLinkReminderDays,
     showCreditLimit,
 }: Props) {
     const [cheques, setCheques] = useState(chequesEnabled);
@@ -251,6 +253,21 @@ export default function LedgerSettings({
                                             )}
                                         />
                                     )}
+                                    <TextField
+                                        name="payment_link_reminder_days"
+                                        label={t(
+                                            'Ödenmemiş ödeme bağlantısı hatırlatması (gün)',
+                                        )}
+                                        type="number"
+                                        min={0}
+                                        defaultValue={paymentLinkReminderDays}
+                                        error={
+                                            errors.payment_link_reminder_days
+                                        }
+                                        description={t(
+                                            'Bayiye gönderilen kartla ödeme bağlantısı bu kadar gün içinde ödenmezse sipariş, ödeme bağlantısı yetkisi olan yöneticilere her sabah hatırlatılır. 0: kapalı.',
+                                        )}
+                                    />
                                 </FieldGroup>
                             </SectionCard>
 

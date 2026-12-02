@@ -17,17 +17,23 @@ use App\Models\Currency;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\Product;
+use App\Models\Quote;
 use App\Models\Role;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Notifications\Shop\OrderPaymentLinkNotification;
 use App\Notifications\Shop\OrderUpdatedNotification;
+use App\Notifications\Shop\UnpaidPaymentLinksNotification;
 use App\Services\Shop\LedgerService;
+use App\Services\Shop\OrderPaymentLinkService;
 use App\Services\Shop\OrderService;
+use App\Services\Shop\PaymentLinkReminderService;
+use App\Services\Shop\ShopSettings;
 use App\Services\Shop\StockService;
 use App\Support\Api\ApiAbilities;
 use App\Support\Payments\HostedCardGateway;
 use App\Support\Payments\PaymentRegistry;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -113,7 +119,9 @@ test('the admin edits a confirmed dealer order: stock, totals, ledger and histor
         ->and($this->b->fresh()->stock)->toBe(4)
         ->and($this->ledger->balance($this->account->id))->toEqualDecimal('384.0')
         ->and(AccountTransaction::query()->where('source_id', $order->id)->where('type', TransactionType::Order)->whereNull('reversed_at')->whereNull('reversal_of')->sole()->amount)->toEqualDecimal('384.0')
-        ->and($order->histories()->where('note', 'like', '%Telefonda%')->exists())->toBeTrue();
+        ->and($order->histories()->where('note', 'like', '%Telefonda%')->exists())->toBeTrue()
+        ->and($order->histories()->where('note', 'like', '%Ürün ED-A: 2 × % → 3 × %')->exists())->toBeTrue()
+        ->and($order->histories()->where('note', 'like', '%Eklendi: Ürün ED-B (1 × %')->exists())->toBeTrue();
 
     Notification::assertSentOnDemand(OrderUpdatedNotification::class);
 });
@@ -134,6 +142,18 @@ test('editing keeps untouched lines and refuses stock shortages', function () {
         ->and($this->b->fresh()->stock)->toBe(3);
 
     Notification::assertSentOnDemandTimes(OrderUpdatedNotification::class, 0);
+});
+
+test('editing an order that came from a quote notes the difference and removed lines', function () {
+    $order = ($this->place)();
+    $quote = Quote::query()->forceCreate(['number' => 'TKL-ED1', 'customer_name' => 'Bayi', 'email' => 'bayi@example.test', 'account_id' => $this->account->id]);
+    $order->forceFill(['quote_id' => $quote->id])->save();
+
+    app(OrderService::class)->updateItems($order->fresh(), [($this->line)($this->b, 1, '40')], '0', null, false, $this->admin);
+
+    expect($order->histories()->where('note', 'like', '%Çıkarıldı: Ürün ED-A (2 adet)%')->exists())->toBeTrue()
+        ->and($order->histories()->where('note', 'like', '%TKL-ED1 numaralı tekliften artık farklı%')->exists())->toBeTrue()
+        ->and($order->histories()->get()->every(fn ($h) => mb_strlen((string) $h->note) <= 250))->toBeTrue();
 });
 
 test('paid, shipped and storefront orders cannot be edited', function () {
@@ -214,6 +234,34 @@ test('the admin sends a card payment link and the dealer pays the order on the p
     $this->actingAs($this->admin)
         ->post(route('panel.shop.orders.payment-link', $order->id))
         ->assertSessionHas('toast.type', 'warning');
+});
+
+test('an unpaid payment link is reminded to admins each morning until it is paid', function () {
+    $gateway = Mockery::mock(HostedCardGateway::class)->makePartial();
+    $gateway->shouldReceive('key')->andReturn('test_card');
+    $gateway->shouldReceive('label')->andReturn('Test Kart');
+    $gateway->shouldReceive('available')->andReturn(true);
+    app(PaymentRegistry::class)->add($gateway);
+
+    $order = ($this->place)();
+    app(OrderPaymentLinkService::class)->send($order, $this->admin);
+    $reminders = app(PaymentLinkReminderService::class);
+
+    // Gönderildiği gün hatırlatılmaz; süre dolunca özet gider.
+    expect($reminders->run())->toBe(0)
+        ->and($reminders->run(CarbonImmutable::now()->addDays(3)->addMinute()))->toBe(1);
+    Notification::assertSentTo($this->admin, UnpaidPaymentLinksNotification::class, fn ($n) => $n->rows[0]['number'] === $order->number && $n->rows[0]['amount'] !== '');
+
+    // Ayar 0 ise kapalı; ödenen sipariş listeden düşer.
+    ShopSettings::save(['payment_link_reminder_days' => '0']);
+    expect($reminders->run(CarbonImmutable::now()->addDays(3)->addMinute()))->toBe(0);
+
+    ShopSettings::save(['payment_link_reminder_days' => '3']);
+    $this->actingAs($this->member)->post(route('app.shop.orders.pay', $order->id), ['gateway' => 'test_card']);
+    $payment = Payment::query()->where('order_id', $order->id)->where('status', PaymentStatus::Pending)->sole();
+    (fn () => $this->complete($payment, '240.00', 1, []))->call($gateway);
+
+    expect($reminders->run(CarbonImmutable::now()->addDays(3)->addMinute()))->toBe(0);
 });
 
 test('a dealer opening the card page twice gets one pending payment, never two', function () {

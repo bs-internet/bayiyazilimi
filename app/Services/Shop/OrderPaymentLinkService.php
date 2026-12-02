@@ -96,6 +96,9 @@ class OrderPaymentLinkService
             'user_id' => $causer->id,
         ]);
 
+        // Ödenmezse yönetici sabah özetinde hatırlatılır (PaymentLinkReminderService).
+        $order->forceFill(['payment_link_sent_at' => now()])->save();
+
         OrderPaymentLinkSentEvent::dispatch($order, $causer, $amount);
 
         return $amount;

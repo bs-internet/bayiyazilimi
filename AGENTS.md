@@ -179,14 +179,17 @@ bağlanan modele güvenilmez). `status` başka yerde yazılmaz.
   (`OrderService::editBlocker()`). `updateItems()` kilit altında: değişmeyen ürünün satırları (kampanya
   indirimiyle) korunur, değişen ürün tek satıra iner; stok geri alınıp yeniden düşülür (artan adet
   denetlenir), toplamlar ve ödeme farkı yeniden hesaplanır, kesinleşmiş cari borç ters kayıt + yeni
-  borçla eşitlenir (vadelide artışta kredi kuralı). `OrderUpdatedEvent` → geçmiş, e-posta (isteğe bağlı),
-  `order.updated` webhook'u.
+  borçla eşitlenir (vadelide artışta kredi kuralı). Geçmişe satır satır fark (eklendi / çıkarıldı /
+  adet × fiyat) ve teklifli siparişte "tekliften farklı" notu yazılır. `OrderUpdatedEvent` → geçmiş,
+  e-posta (isteğe bağlı), `order.updated` webhook'u.
 - **Sipariş tahsilatı** — panelde kart bilgisi alınmaz. Sipariş ekranındaki "Tahsilat ekle" cari tahsilatıdır
   (o sipariş seçili); "Ödeme Bekleniyor" sipariş tahsilatla onaylanır. Kartla ödeme için yönetici bağlantı
   gönderir (`OrderPaymentLinkService`): bayi kendi panelinde siparişten açık tutarı (cari borcunun
   kapanmamış kısmı ya da genel toplam) güvenli ödeme sayfasında öder; ödeme siparişe bağlı açılır,
   `markPaid` ile sonuçlanır. Siparişin kendi yönteminden farklı yöntemdeki bu ödeme başarısız / zaman
-  aşımı olursa yalnız ödeme kapanır, sipariş beklemeye devam eder.
+  aşımı olursa yalnız ödeme kapanır, sipariş beklemeye devam eder. Gönderim `orders.payment_link_sent_at`'e
+  yazılır; `payment_link_reminder_days` (Cari Ayarları, varsayılan 3, 0 = kapalı) gün ödenmeyen bağlantı her sabah
+  ödeme bağlantısı yetkili yöneticilere tek özetle hatırlatılır (`PaymentLinkReminderService`, 30 gün sonra düşer).
 - **Ödeme** — `markPaid()` / `markPaymentFailed()` / `updatePaymentStatus()` siparişi kilitler.
   Ödenmiş, iptal edilmiş ya da süresi dolmuş siparişe gelen sağlayıcı ödemesi siparişe uygulanmaz:
   ödeme cariye alacak yazılır, sipariş açılmaz, `UnappliedPaymentReceivedEvent` yöneticilere bildirir.

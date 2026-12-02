@@ -124,6 +124,9 @@ class ShopSettings
         'due_reminder_overdue_admin' => '0',
         // Vadesi geçmiş borç hatırlatması bu kadar günde bir yinelenir. 0 = yalnız bir kez.
         'overdue_reminder_repeat_days' => '7',
+        // Bayiye gönderilen kartla ödeme bağlantısı bu kadar gün ödenmezse sipariş yöneticilere
+        // her sabah özetle hatırlatılır (shop:send-due-reminders). 0 = kapalı.
+        'payment_link_reminder_days' => '3',
         // Bayi Cari Hesabım'da kredi limitini (kullanılabilir limit, risk) görsün mü.
         // Limiti tanımlanmamış bayiye hiç gösterilmez.
         'show_credit_limit' => '1',

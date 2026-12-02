@@ -1005,6 +1005,7 @@ class OrderService
             }
 
             $oldQuantities = $order->items->groupBy('product_id')->map(fn ($items) => (int) $items->sum('quantity'));
+            $before = self::lineSummary($order->items);
             $restock = $order->stock_deducted;
 
             if ($restock) {
@@ -1089,9 +1090,102 @@ class OrderService
                 'notify_customer' => $notify,
                 'user_id' => $causer->id,
             ]);
+
+            // Satır satır fark; notun sınırına sığacak parçalara bölünür.
+            $details = self::lineChanges($before, self::lineSummary($items), $order->currency_code);
+
+            if ($order->quote_id !== null) {
+                $details[] = __('Sipariş, bağlı olduğu :quote numaralı tekliften artık farklı.', [
+                    'quote' => (string) $order->quote()->value('number'),
+                ]);
+            }
+
+            foreach (self::chunkNotes($details, 250) as $chunk) {
+                $order->histories()->create([
+                    'status' => $order->status,
+                    'note' => $chunk,
+                    'notify_customer' => $notify,
+                    'user_id' => $causer->id,
+                ]);
+            }
         });
 
         OrderUpdatedEvent::dispatch($order->fresh(), $causer, Money::decimal($previousTotal), $notify, $note);
+    }
+
+    /**
+     * Ürün başına adet ve birim fiyat (KDV hariç, indirim dahil) özeti.
+     *
+     * @param  Collection<int, OrderItem>  $items
+     * @return array<string, array{name: string, quantity: int, unit: BigDecimal}>
+     */
+    private static function lineSummary(Collection $items): array
+    {
+        return $items->groupBy('product_id')->map(fn (Collection $group) => [
+            'name' => (string) $group->first()->name,
+            'quantity' => (int) $group->sum('quantity'),
+            'unit' => self::editableUnitPrice($group),
+        ])->all();
+    }
+
+    /**
+     * Düzenleme öncesi / sonrası satır farkı, okunur cümleler olarak.
+     *
+     * @param  array<string, array{name: string, quantity: int, unit: BigDecimal}>  $before
+     * @param  array<string, array{name: string, quantity: int, unit: BigDecimal}>  $after
+     * @return list<string>
+     */
+    private static function lineChanges(array $before, array $after, ?string $currency): array
+    {
+        $changes = [];
+
+        foreach ($after as $productId => $line) {
+            $old = $before[$productId] ?? null;
+
+            if ($old === null) {
+                $changes[] = __('Eklendi: :name (:quantity × :price)', [
+                    'name' => $line['name'], 'quantity' => $line['quantity'], 'price' => Money::formatIn($line['unit'], $currency),
+                ]);
+            } elseif ($old['quantity'] !== $line['quantity'] || ! $old['unit']->isEqualTo($line['unit'])) {
+                $changes[] = __(':name: :old_quantity × :old_price → :quantity × :price', [
+                    'name' => $line['name'],
+                    'old_quantity' => $old['quantity'], 'old_price' => Money::formatIn($old['unit'], $currency),
+                    'quantity' => $line['quantity'], 'price' => Money::formatIn($line['unit'], $currency),
+                ]);
+            }
+        }
+
+        foreach (array_diff_key($before, $after) as $line) {
+            $changes[] = __('Çıkarıldı: :name (:quantity adet)', ['name' => $line['name'], 'quantity' => $line['quantity']]);
+        }
+
+        return $changes;
+    }
+
+    /**
+     * Cümleleri "; " ile birleştirip her biri sınırı aşmayan notlara böler.
+     *
+     * @param  list<string>  $parts
+     * @return list<string>
+     */
+    private static function chunkNotes(array $parts, int $limit): array
+    {
+        $chunks = [];
+        $current = '';
+
+        foreach ($parts as $part) {
+            $part = Str::limit($part, $limit);
+            $candidate = $current === '' ? $part : $current.'; '.$part;
+
+            if (mb_strlen($candidate) > $limit && $current !== '') {
+                $chunks[] = $current;
+                $candidate = $part;
+            }
+
+            $current = $candidate;
+        }
+
+        return $current === '' ? $chunks : [...$chunks, $current];
     }
 
     /**

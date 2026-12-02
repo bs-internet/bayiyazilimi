@@ -45,6 +45,7 @@ class LedgerSettingsController extends Controller
             'upcomingAdminEnabled' => ShopSettings::bool('due_reminder_upcoming_admin'),
             'overdueAdminEnabled' => ShopSettings::bool('due_reminder_overdue_admin'),
             'overdueReminderRepeatDays' => ShopSettings::int('overdue_reminder_repeat_days'),
+            'paymentLinkReminderDays' => ShopSettings::int('payment_link_reminder_days'),
             'showCreditLimit' => ShopSettings::bool('show_credit_limit'),
         ]);
     }
@@ -57,7 +58,8 @@ class LedgerSettingsController extends Controller
             'due_warning_days' => ['required', 'integer', 'min:0', 'max:365'],
             'cheque_warning_days' => ['nullable', 'integer', 'min:0', 'max:365'],
             'overdue_reminder_repeat_days' => ['nullable', 'integer', 'min:0', 'max:365'],
-        ], [], ['min_amounts.*' => __('en düşük tutar'), 'due_warning_days' => __('vade uyarı süresi'), 'cheque_warning_days' => __('çek / senet uyarı süresi'), 'overdue_reminder_repeat_days' => __('hatırlatma aralığı')]);
+            'payment_link_reminder_days' => ['nullable', 'integer', 'min:0', 'max:60'],
+        ], [], ['payment_link_reminder_days' => __('ödeme bağlantısı hatırlatma süresi'), 'min_amounts.*' => __('en düşük tutar'), 'due_warning_days' => __('vade uyarı süresi'), 'cheque_warning_days' => __('çek / senet uyarı süresi'), 'overdue_reminder_repeat_days' => __('hatırlatma aralığı')]);
 
         // Portföyde (tahsil edilmemiş) çek / senet varken özellik kapatılamaz: kapanınca
         // portföy ekranı gizlenir ve bu evraklar yönetilemez hale gelir.
@@ -86,6 +88,7 @@ class LedgerSettingsController extends Controller
             'due_reminder_upcoming_admin' => $request->boolean('due_reminder_upcoming_admin'),
             'due_reminder_overdue_admin' => $request->boolean('due_reminder_overdue_admin'),
             'overdue_reminder_repeat_days' => (string) (int) ($data['overdue_reminder_repeat_days'] ?? ShopSettings::int('overdue_reminder_repeat_days')),
+            'payment_link_reminder_days' => (string) (int) ($data['payment_link_reminder_days'] ?? ShopSettings::int('payment_link_reminder_days')),
             'show_credit_limit' => $request->boolean('show_credit_limit'),
         ]);
 
