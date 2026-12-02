@@ -288,6 +288,7 @@ test('mcp opens accounts, catalog entries and invoices through the same api endp
     $number = $call('create_order', [
         'account' => 'MCP01', 'payment_method' => 'bank_transfer', 'lines' => [['sku' => 'MCP-INV', 'quantity' => 1]],
         'shipping' => ['name' => 'Depo', 'address' => 'Sanayi Cd. 1', 'city' => 'Bursa', 'district' => 'Nilüfer'],
+        'idempotency_key' => 'mcp-order-1',
     ])['structuredContent']['data']['number'];
     $order = Order::query()->where('number', $number)->sole();
 

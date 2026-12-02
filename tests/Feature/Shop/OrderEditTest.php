@@ -260,6 +260,36 @@ test('the api edits an order, enters a collection for it and sends the payment l
     $api()->postJson(route('api.v1.orders.payment-link', $order->number))->assertUnprocessable();
 });
 
+test('a retried mcp collection with the same idempotency key is recorded once', function () {
+    $order = ($this->place)();
+    $token = $this->admin->createToken('test', [ApiAbilities::LEDGER_WRITE, ApiAbilities::ORDERS_READ])->plainTextToken;
+    $rpc = function (array $message) use ($token) {
+        app('auth')->forgetGuards();
+
+        return $this->withToken($token)->postJson(route('mcp'), ['jsonrpc' => '2.0', 'id' => 1, ...$message])->assertOk();
+    };
+    $collect = fn (array $arguments) => $rpc(['method' => 'tools/call', 'params' => ['name' => 'collect_order_payment', 'arguments' => $arguments]])->json('result');
+
+    $tool = collect($rpc(['method' => 'tools/list'])->json('result.tools'))->firstWhere('name', 'collect_order_payment');
+    expect($tool['inputSchema']['required'])->toContain('idempotency_key')
+        ->and($tool['inputSchema']['properties'])->toHaveKey('idempotency_key');
+
+    // Anahtarsız çağrı API'ye gitmez.
+    expect($collect(['number' => $order->number, 'type' => 'cash', 'amount' => '100'])['isError'])->toBeTrue()
+        ->and($this->ledger->balance($this->account->id))->toEqualDecimal('240.0');
+
+    // Zaman aşımından sonra aynı anahtarla yeniden deneme: tahsilat bir kez yazılır.
+    $arguments = ['number' => $order->number, 'type' => 'cash', 'amount' => '100', 'idempotency_key' => 'tahsilat-1'];
+    expect($collect($arguments)['isError'])->toBeFalse();
+    expect($collect($arguments)['isError'])->toBeFalse();
+    expect($this->ledger->balance($this->account->id))->toEqualDecimal('140.0');
+
+    // Aynı anahtar başka bir tutarla reddedilir; yeni anahtar yeni tahsilattır.
+    expect($collect([...$arguments, 'amount' => '50'])['isError'])->toBeTrue();
+    expect($collect([...$arguments, 'idempotency_key' => 'tahsilat-2'])['isError'])->toBeFalse();
+    expect($this->ledger->balance($this->account->id))->toEqualDecimal('40.0');
+});
+
 test('the api payment link mails the dealer and needs the panel permission too', function () {
     $gateway = Mockery::mock(HostedCardGateway::class)->makePartial();
     $gateway->shouldReceive('key')->andReturn('test_card');

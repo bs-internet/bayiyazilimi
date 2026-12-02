@@ -1024,6 +1024,7 @@
     "Bu adrese artık bildirim gönderilmez; gönderim geçmişi de silinir.": "Bu adrese artık bildirim gönderilmez; gönderim geçmişi de silinir.",
     "Bu adresi fatura adresi olarak da kaydet": "Bu adresi fatura adresi olarak da kaydet",
     "Bu adresi teslimat adresi olarak da kaydet": "Bu adresi teslimat adresi olarak da kaydet",
+    "Bu araç idempotency_key ister: işlem için benzersiz bir değer gönderin, yeniden denerken aynısını kullanın.": "Bu araç idempotency_key ister: işlem için benzersiz bir değer gönderin, yeniden denerken aynısını kullanın.",
     "Bu ay": "Bu ay",
     "Bu bağlantı :expire_minutes dakika içinde geçerliliğini yitirecek.": "Bu bağlantı :expire_minutes dakika içinde geçerliliğini yitirecek.",
     "Bu bilgilerle üye ol": "Bu bilgilerle üye ol",

@@ -345,6 +345,8 @@ webhook ([routes/api.php](routes/api.php), rota adları `api.v1.*`). Tanım ayr�
 - **MCP:** `/api/mcp` (Streamable HTTP, oturumsuz JSON-RPC; [McpController](app/Http/Controllers/Mcp/McpController.php)).
   Araçlar [McpTools](app/Support/Mcp/McpTools.php)'ta, her biri bir API uç noktasına iç istek atar: doğrulama,
   yetki ve yanıt API ile aynıdır; yetkisi olmayan araç listelenmez. Eklentiler `mcp.tools` filtresiyle araç ekler.
+  Yazan araçların şemasına `idempotency_key` eklenir ve iç isteğe `Idempotency-Key` olarak gider (asistanın yeniden
+  denemesi işlemi iki kez yapmaz); `idempotent => true` olan araçta (`create_order`, `collect_order_payment`) zorunludur.
   Uç hem yönetici hem bayi anahtarını kabul eder (`api_mcp`); araç seti anahtarın sahibine göre seçilir.
 - **Bayi API'si ve bayi asistanı:** `/api/v1/me` ([DealerController](app/Http/Controllers/Api/V1/Dealer/DealerController.php);
   özet, bayi fiyatlı ürün arama, siparişler, ekstre, kayıtlı sepet hazırlama). Anahtar bayinin kendisinindir

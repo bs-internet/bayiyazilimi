@@ -27,6 +27,9 @@ class McpController extends Controller
 {
     public const PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 
+    /** Yazan araçlarda tekrar anahtarı argümanı (API'ye Idempotency-Key başlığı olarak gider). */
+    public const IDEMPOTENCY_ARGUMENT = 'idempotency_key';
+
     public function __invoke(Request $request): JsonResponse|Response
     {
         if (! $request->isMethod('post')) {
@@ -133,7 +136,7 @@ class McpController extends Controller
                 'name' => $name,
                 'title' => $tool['title'],
                 'description' => $tool['description'],
-                'inputSchema' => $tool['schema'],
+                'inputSchema' => self::schema($tool),
                 'annotations' => ['title' => $tool['title'], 'readOnlyHint' => $tool['readOnly'], 'destructiveHint' => false, 'openWorldHint' => false],
             ];
         }
@@ -155,8 +158,19 @@ class McpController extends Controller
             return self::error($id, -32602, 'Unknown tool: '.$name);
         }
 
+        // Tekrar anahtarı API'ye Idempotency-Key başlığı olarak gider; aracın kendi argümanı değildir.
+        $idempotencyKey = $tool['readOnly'] ? '' : trim((string) ($arguments[self::IDEMPOTENCY_ARGUMENT] ?? ''));
+        unset($arguments[self::IDEMPOTENCY_ARGUMENT]);
+
+        if ($idempotencyKey === '' && ($tool['idempotent'] ?? false) && ! $tool['readOnly']) {
+            return self::result($id, [
+                'content' => [['type' => 'text', 'text' => (string) json_encode(['message' => __('Bu araç idempotency_key ister: işlem için benzersiz bir değer gönderin, yeniden denerken aynısını kullanın.')], JSON_UNESCAPED_UNICODE)]],
+                'isError' => true,
+            ]);
+        }
+
         $call = ($tool['request'])($arguments);
-        [$status, $body] = $this->forward($request, $call[0], $call[1], $call[2] ?? []);
+        [$status, $body] = $this->forward($request, $call[0], $call[1], $call[2] ?? [], $idempotencyKey);
         $text = $body === '' ? '{}' : $body;
         $decoded = json_decode($text, true);
 
@@ -165,6 +179,38 @@ class McpController extends Controller
             'structuredContent' => is_array($decoded) && ! array_is_list($decoded) ? $decoded : null,
             'isError' => $status >= 400,
         ], fn ($v) => $v !== null));
+    }
+
+    /**
+     * Aracın giriş şeması. Yazan araçlara `idempotency_key` eklenir: asistan aynı
+     * işlemi yeniden denerse (zaman aşımı, bağlantı kopması) API ilk yanıtı döndürür,
+     * işlem iki kez yapılmaz. `idempotent => true` olan araçta zorunludur.
+     *
+     * @param  array{readOnly: bool, schema: array<string, mixed>, idempotent?: bool}  $tool
+     * @return array<string, mixed>
+     */
+    private static function schema(array $tool): array
+    {
+        $schema = $tool['schema'];
+
+        if ($tool['readOnly']) {
+            return $schema;
+        }
+
+        $schema['properties'] = (object) [
+            ...(array) ($schema['properties'] ?? []),
+            self::IDEMPOTENCY_ARGUMENT => [
+                'type' => 'string',
+                'maxLength' => 255,
+                'description' => 'Bu işlem için benzersiz bir değer (ör. UUID). Aynı işlemi yeniden denerken aynı değeri gönderin; işlem 24 saat içinde iki kez yapılmaz, ilk sonuç döner.',
+            ],
+        ];
+
+        if ($tool['idempotent'] ?? false) {
+            $schema['required'] = [...($schema['required'] ?? []), self::IDEMPOTENCY_ARGUMENT];
+        }
+
+        return $schema;
     }
 
     /** @param  array{ability: ?string}  $tool */
@@ -181,7 +227,7 @@ class McpController extends Controller
      * @param  array<string, mixed>  $data
      * @return array{0: int, 1: string}
      */
-    private function forward(Request $request, string $method, string $path, array $data): array
+    private function forward(Request $request, string $method, string $path, array $data, string $idempotencyKey = ''): array
     {
         $uri = '/api/'.ltrim($path, '/');
         $sub = $method === 'GET'
@@ -191,6 +237,10 @@ class McpController extends Controller
         $sub->headers->set('Authorization', (string) $request->header('Authorization'));
         $sub->headers->set('Accept', 'application/json');
         $sub->server->set('REMOTE_ADDR', $request->ip());
+
+        if ($idempotencyKey !== '') {
+            $sub->headers->set('Idempotency-Key', $idempotencyKey);
+        }
 
         $app = app();
         $original = $app->make('request');

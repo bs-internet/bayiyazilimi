@@ -13,12 +13,15 @@ use App\Support\Api\ApiAbilities;
  * çağrılamaz), aynı yanıt. Araç çağrısı API'ye iç istek olarak gider
  * (McpController); böylece MCP ile API arasında davranış farkı olmaz.
  *
+ * Yazan araçların şemasına McpController `idempotency_key` ekler (tekrar
+ * denemede işlem iki kez yapılmaz); `idempotent => true` olan araçta zorunludur.
+ *
  * Eklentiler araç eklemek için `mcp.tools` filtresini kullanır (aynı biçim).
  */
 final class McpTools
 {
     /**
-     * @return array<string, array{title: string, description: string, ability: ?string, readOnly: bool, schema: array<string, mixed>, request: callable(array<string, mixed>): array{0: string, 1: string, 2?: array<string, mixed>}}>
+     * @return array<string, array{title: string, description: string, ability: ?string, readOnly: bool, idempotent?: bool, schema: array<string, mixed>, request: callable(array<string, mixed>): array{0: string, 1: string, 2?: array<string, mixed>}}>
      */
     public static function all(): array
     {
@@ -130,8 +133,8 @@ final class McpTools
             ],
             'create_order' => [
                 'title' => 'Sipariş oluştur',
-                'description' => 'Cari hesap adına sipariş açar. Birim fiyat (KDV dahil) verilmezse bayinin fiyatı uygulanır. Stok düşer; vadeli siparişte kredi kuralları geçerlidir.',
-                'ability' => ApiAbilities::ORDERS_WRITE, 'readOnly' => false,
+                'description' => 'Cari hesap adına sipariş açar. Birim fiyat (KDV dahil) verilmezse bayinin fiyatı uygulanır. Stok düşer; vadeli siparişte kredi kuralları geçerlidir. idempotency_key zorunludur; yeniden denerken aynısını gönderin.',
+                'ability' => ApiAbilities::ORDERS_WRITE, 'readOnly' => false, 'idempotent' => true,
                 'schema' => $object([
                     'account' => $string('Cari hesap kodu'),
                     'payment_method' => $string('on_account (cari / vadeli) ya da bank_transfer (havale)', ['enum' => ['on_account', 'bank_transfer']]),
@@ -176,8 +179,8 @@ final class McpTools
             ],
             'collect_order_payment' => [
                 'title' => 'Siparişe tahsilat gir',
-                'description' => 'Bayi siparişi için cari tahsilatı (nakit, havale, POS kaydı, mahsup); tahsilat önce bu siparişi kapatır, ödeme bekleyen sipariş onaylanır. Tutar verilmezse siparişin açık tutarı.',
-                'ability' => ApiAbilities::LEDGER_WRITE, 'readOnly' => false,
+                'description' => 'Bayi siparişi için cari tahsilatı (nakit, havale, POS kaydı, mahsup); tahsilat önce bu siparişi kapatır, ödeme bekleyen sipariş onaylanır. Tutar verilmezse siparişin açık tutarı. idempotency_key zorunludur; yeniden denerken aynısını gönderin.',
+                'ability' => ApiAbilities::LEDGER_WRITE, 'readOnly' => false, 'idempotent' => true,
                 'schema' => $object([
                     'number' => $string('Sipariş numarası'),
                     'type' => $string('Tahsilat türü', ['enum' => ['cash', 'bank_transfer', 'pos', 'offset']]),
