@@ -6,6 +6,7 @@ namespace App\Support\Payments;
 
 use App\Enums\Shop\OrderStatus;
 use App\Enums\Shop\PaymentStatus;
+use App\Events\Shop\UnappliedPaymentReceivedEvent;
 use App\Models\Account;
 use App\Models\Order;
 use App\Models\Payment;
@@ -14,6 +15,7 @@ use App\Services\Shop\Basket;
 use App\Services\Shop\CardCheckout;
 use App\Services\Shop\LedgerService;
 use App\Services\Shop\OrderService;
+use App\Services\Shop\PaymentService;
 use App\Support\Money;
 use Brick\Math\BigDecimal;
 use Brick\Math\BigNumber;
@@ -113,16 +115,21 @@ abstract class HostedCardGateway extends BaseGateway implements AcceptsBalancePa
      */
     protected function complete(Payment $payment, BigNumber|string $paidAmount, int $installment, array $payload): void
     {
-        DB::transaction(function () use ($payment, $paidAmount, $installment, $payload) {
+        $orphan = DB::transaction(function () use ($payment, $paidAmount, $installment, $payload): ?array {
             $payment = Payment::query()->withoutGlobalScopes()->lockForUpdate()->find($payment->id);
 
             // Yalnız sonuçlanmamış ya da zaman aşımına düşmüş ödeme tamamlanır: iade edilmiş /
             // iptal edilmiş ödemeye gelen yinelenen bildirim onu yeniden açmaz.
             if ($payment === null || ! in_array($payment->status, [PaymentStatus::Pending, PaymentStatus::Failed], true)) {
-                return;
+                return null;
             }
 
+            // Sürücü tutarı doğrular; çekirdek de eksik ödemeyi siparişe uygulamaz (ikinci savunma).
+            // Alınan tutar kaydedilir ve cariye işlenir, yönetici farkı tamamlatır ya da iade eder.
+            $short = Money::sub($paidAmount, $payment->amount)->isNegative();
+
             $payment->forceFill([
+                'amount' => $short ? Money::round($paidAmount) : $payment->amount,
                 'installment' => max(1, $installment),
                 'fee_amount' => Money::max(0, Money::sub($paidAmount, $payment->amount)),
                 'payload' => [...($payment->payload ?? []), ...$payload],
@@ -130,15 +137,20 @@ abstract class HostedCardGateway extends BaseGateway implements AcceptsBalancePa
             ])->save();
 
             $order = $payment->order_id !== null ? Order::query()->withoutGlobalScopes()->find($payment->order_id) : null;
+            $shortReason = __('ödenen tutar beklenenden az');
+
+            if ($short && $order !== null) {
+                app(OrderService::class)->markUnapplied($order, $payment, $shortReason);
+
+                return null;
+            }
 
             // Kart ekranıyla ödenen sipariş ödeme alınınca açılır.
             if ($order === null && $payment->checkout !== null) {
-                $order = app(CardCheckout::class)->place($payment);
+                $order = $short ? null : app(CardCheckout::class)->place($payment);
 
                 if ($order === null) {
-                    $payment->forceFill(['status' => PaymentStatus::Paid, 'failed_reason' => __('Ödeme alındı ama sipariş oluşturulamadı.')])->save();
-
-                    return;
+                    return $this->settleWithoutOrder($payment, $short ? $shortReason : __('ödeme alındı ama sipariş oluşturulamadı'));
                 }
             }
 
@@ -147,12 +159,37 @@ abstract class HostedCardGateway extends BaseGateway implements AcceptsBalancePa
                     ? __('Kartla ödendi (:method, :count taksit).', ['method' => $this->label(), 'count' => $installment])
                     : __('Kartla ödendi (:method).', ['method' => $this->label()]), $payment);
 
-                return;
+                return null;
             }
 
-            $payment->forceFill(['status' => PaymentStatus::Paid])->save();
+            app(PaymentService::class)->transition($payment, PaymentStatus::Paid);
             app(LedgerService::class)->recordPayment($payment);
+
+            return null;
         }, 3);
+
+        if ($orphan !== null) {
+            UnappliedPaymentReceivedEvent::dispatch(null, $orphan['payment'], $orphan['reason']);
+        }
+    }
+
+    /**
+     * Sipariş açılamadı (stok tükendi, tutar eksik): para kaybolmaz. Ödeme "ödendi" olur,
+     * hesabı varsa cariye alacak yazılır; yöneticiye bildirilir (commit'ten sonra).
+     *
+     * @return array{payment: Payment, reason: string}
+     */
+    private function settleWithoutOrder(Payment $payment, string $reason): array
+    {
+        app(PaymentService::class)->transition($payment, PaymentStatus::Paid, [
+            'failed_reason' => __('Ödeme alındı ama sipariş oluşturulamadı (:reason).', ['reason' => $reason]),
+        ]);
+
+        if ($payment->account_id !== null) {
+            app(LedgerService::class)->recordPayment($payment);
+        }
+
+        return ['payment' => $payment, 'reason' => $reason];
     }
 
     /**
@@ -181,7 +218,7 @@ abstract class HostedCardGateway extends BaseGateway implements AcceptsBalancePa
                 return;
             }
 
-            $payment->forceFill(['status' => PaymentStatus::Failed, 'failed_reason' => mb_substr($reason, 0, 250)])->save();
+            app(PaymentService::class)->transition($payment, PaymentStatus::Failed, ['failed_reason' => $reason]);
         }, 3);
     }
 

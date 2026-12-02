@@ -7,12 +7,14 @@ namespace App\Listeners\Webhooks;
 use App\Events\Shop\AccountTransactionRecordedEvent;
 use App\Events\Shop\OrderInvoicedEvent;
 use App\Events\Shop\OrderPaidEvent;
+use App\Events\Shop\OrderPaymentStatusChangedEvent;
 use App\Events\Shop\OrderPlacedEvent;
 use App\Events\Shop\OrderStatusChangedEvent;
 use App\Events\Shop\OrderUpdatedEvent;
 use App\Events\Shop\QuoteRequestedEvent;
 use App\Events\Shop\ReturnRequestedEvent;
 use App\Events\Shop\StockLowEvent;
+use App\Events\Shop\StockReservationExpiredEvent;
 use App\Http\Resources\Api\V1\AccountTransactionResource;
 use App\Http\Resources\Api\V1\OrderResource;
 use App\Http\Resources\Api\V1\ProductResource;
@@ -43,6 +45,32 @@ class SendWebhooks
             'previous_status' => $event->previous->value,
             'order' => self::order($event->order),
         ]);
+    }
+
+    /** Rezervasyon süresi dolan sipariş de durum değiştirir (sistem işlemi). */
+    public function handleStockReservationExpired(StockReservationExpiredEvent $event): void
+    {
+        $this->send(WebhookEvents::ORDER_STATUS_CHANGED, fn () => [
+            'previous_status' => $event->previous->value,
+            'order' => self::order($event->order),
+        ]);
+    }
+
+    public function handleOrderPaymentStatusChanged(OrderPaymentStatusChangedEvent $event): void
+    {
+        $this->send(WebhookEvents::ORDER_PAYMENT_STATUS_CHANGED, fn () => [
+            'previous_payment_status' => $event->previous->value,
+            'previous_status' => $event->previousStatus->value,
+            'reason' => $event->reason,
+            'order' => self::order($event->order),
+        ]);
+
+        if ($event->previousStatus !== $event->order->status) {
+            $this->send(WebhookEvents::ORDER_STATUS_CHANGED, fn () => [
+                'previous_status' => $event->previousStatus->value,
+                'order' => self::order($event->order),
+            ]);
+        }
     }
 
     public function handleOrderUpdated(OrderUpdatedEvent $event): void

@@ -12,6 +12,7 @@ use App\Enums\Shop\RefundStatus;
 use App\Enums\Shop\TransactionType;
 use App\Events\Shop\OrderInvoicedEvent;
 use App\Events\Shop\OrderPaidEvent;
+use App\Events\Shop\OrderPaymentStatusChangedEvent;
 use App\Events\Shop\OrderPlacedEvent;
 use App\Events\Shop\OrderStatusChangedEvent;
 use App\Events\Shop\OrderUpdatedEvent;
@@ -53,6 +54,7 @@ class OrderService
         private readonly CurrencyManager $currencies,
         private readonly PaymentRegistry $payments,
         private readonly LedgerService $ledger,
+        private readonly PaymentService $paymentRows,
     ) {}
 
     /**
@@ -436,12 +438,11 @@ class OrderService
                 ]);
             }
 
-            $payment->forceFill([
-                'status' => PaymentStatus::Paid,
+            $this->paymentRows->transition($payment, PaymentStatus::Paid, [
                 'paid_at' => $payment->paid_at ?? now(),
                 'account_id' => $payment->account_id ?? $order->account_id,
                 'order_id' => $order->id,
-            ])->save();
+            ]);
 
             $order->payment_status->assertTransition(PaymentStatus::Paid);
             $order->forceFill([
@@ -482,18 +483,41 @@ class OrderService
     }
 
     /**
+     * Sağlayıcıdan gelen ödeme siparişe uygulanmaz (ör. ödenen tutar eksik): ödeme
+     * "ödendi" olur, cariye alacak yazılır, sipariş durumu değişmez; yöneticiye bildirilir.
+     */
+    public function markUnapplied(Order $order, Payment $payment, string $reason): void
+    {
+        $applied = DB::transaction(function () use ($order, $payment, $reason): bool {
+            $this->lockOrder($order);
+            $payment->refresh();
+
+            if ($payment->status === PaymentStatus::Paid) {
+                return false;
+            }
+
+            $this->recordUnappliedPayment($order, $payment, $reason);
+
+            return true;
+        });
+
+        if ($applied) {
+            UnappliedPaymentReceivedEvent::dispatch($order->fresh(), $payment->fresh(), $reason);
+        }
+    }
+
+    /**
      * Siparişe uygulanamayan ödeme (kilitli sipariş transaction'ı içinde): ödeme
      * "ödendi" olur ve cariye alacak yazılır (hesabı varsa); sipariş durumu ve
      * stok değişmez. Yönetici siparişi yeniden açar ya da ödemeyi iade eder.
      */
     private function recordUnappliedPayment(Order $order, Payment $payment, string $reason): void
     {
-        $payment->forceFill([
-            'status' => PaymentStatus::Paid,
+        $this->paymentRows->transition($payment, PaymentStatus::Paid, [
             'paid_at' => $payment->paid_at ?? now(),
             'account_id' => $payment->account_id ?? $order->account_id,
             'order_id' => $order->id,
-        ])->save();
+        ]);
 
         $this->ledger->recordPayment($payment);
 
@@ -514,13 +538,15 @@ class OrderService
      * arada ödenmiş ya da yönetici tarafından ilerletilmişse yalnız bekleyen
      * ödeme kayıtları başarısız sayılır.
      */
-    public function markPaymentFailed(Order $order, string $reason): void
+    public function markPaymentFailed(Order $order, string $reason, ?User $causer = null): void
     {
         if ($order->payment_status === PaymentStatus::Paid) {
             return;
         }
 
-        DB::transaction(function () use ($order, $reason) {
+        $previous = null;
+
+        DB::transaction(function () use ($order, $reason, $causer, &$previous) {
             // Aynı anda gelen "ödendi" bildirimi ya da yönetici işlemi kilit altında görülür.
             $this->lockOrder($order);
 
@@ -528,14 +554,13 @@ class OrderService
                 return;
             }
 
-            $order->payments()->where('status', PaymentStatus::Pending)->update([
-                'status' => PaymentStatus::Failed,
-                'failed_reason' => Str::limit($reason, 250),
-            ]);
+            $this->paymentRows->failPending($order, $reason);
 
             if ($order->status !== OrderStatus::Pending) {
                 return;
             }
+
+            $previous = [$order->payment_status, $order->status];
 
             // Ödemesi başarısız sipariş stok tutmaz; yönetici ödendi işaretlerse markPaid tekrar düşer.
             $this->stock->restoreForOrder($order);
@@ -551,8 +576,13 @@ class OrderService
             $order->histories()->create([
                 'status' => OrderStatus::Failed,
                 'note' => Str::limit(__('Ödeme başarısız: :reason', ['reason' => $reason]), 250),
+                'user_id' => $causer?->id,
             ]);
         }, 3);
+
+        if ($previous !== null) {
+            OrderPaymentStatusChangedEvent::dispatch($order->fresh(), $previous[0], $previous[1], $causer, $reason);
+        }
     }
 
     /** Ödemesi alınamayan siparişin teklifi müşteri tarafından yeniden ödenebilir. */
@@ -600,10 +630,7 @@ class OrderService
             $this->stock->restoreForOrder($order);
 
             if ($awaitingPayment) {
-                $order->payments()->where('status', PaymentStatus::Pending)->update([
-                    'status' => PaymentStatus::Failed,
-                    'failed_reason' => Str::limit($note, 250),
-                ]);
+                $this->paymentRows->failPending($order, $note);
 
                 $order->payment_status->assertTransition(PaymentStatus::Failed);
                 $order->forceFill(['status' => OrderStatus::Failed, 'payment_status' => PaymentStatus::Failed])->save();
@@ -808,12 +835,14 @@ class OrderService
                 }
             });
 
-            $this->markPaymentFailed($order, __('Yönetici ödemeyi başarısız işaretledi.'));
+            $this->markPaymentFailed($order, __('Yönetici ödemeyi başarısız işaretledi.'), $causer);
 
             return;
         }
 
-        DB::transaction(function () use ($order, $status, $causer) {
+        $previous = null;
+
+        DB::transaction(function () use ($order, $status, $causer, &$previous) {
             // Ödeme bildirimi / sağlayıcı ile yarışmasın: güncel ödeme durumu kilit altında okunur.
             $this->lockOrder($order);
             $current = $order->payment_status;
@@ -821,6 +850,8 @@ class OrderService
             if ($current === $status) {
                 return;
             }
+
+            $previousStatus = $order->status;
 
             $settled = in_array($current, [PaymentStatus::Paid, PaymentStatus::Partial], true);
 
@@ -850,9 +881,7 @@ class OrderService
 
                 $order->payments()->where('status', PaymentStatus::Paid)->get()
                     ->each(function (Payment $p) use ($status, $causer): void {
-                        $p->forceFill([
-                            'status' => $status === PaymentStatus::Refunded ? PaymentStatus::Refunded : PaymentStatus::Cancelled,
-                        ])->save();
+                        $this->paymentRows->transition($p, $status === PaymentStatus::Refunded ? PaymentStatus::Refunded : PaymentStatus::Cancelled);
                         $this->ledger->reversePayment($p, $causer);
                     });
             }
@@ -869,7 +898,13 @@ class OrderService
                 'note' => __('Ödeme durumu: :status', ['status' => $status->label()]),
                 'user_id' => $causer->id,
             ]);
+
+            $previous = [$current, $previousStatus];
         });
+
+        if ($previous !== null) {
+            OrderPaymentStatusChangedEvent::dispatch($order->fresh(), $previous[0], $previous[1], $causer, null);
+        }
     }
 
     /**
@@ -1155,9 +1190,10 @@ class OrderService
 
     /**
      * Transaction içinde: siparişi kilitleyip güncel haliyle yeniden okur
-     * (verilen modelin öznitelikleri de güncellenir).
+     * (verilen modelin öznitelikleri de güncellenir). Siparişi kilitleyen her yol
+     * (ödeme bildirimi onayı, ödeme bağlantısı …) bunu kullanır: kilit sırası tek.
      */
-    private function lockOrder(Order $order): void
+    public function lockOrder(Order $order): void
     {
         // Kilit sırası her yolda aynı: önce siparişin ödeme satırları, sonra sipariş.
         // Kart sürücüsü (HostedCardGateway::complete / fail) ve iade ödemeyi önce kilitler;

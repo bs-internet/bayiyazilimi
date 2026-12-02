@@ -18,6 +18,8 @@ final class WebhookEvents
 
     public const ORDER_PAID = 'order.paid';
 
+    public const ORDER_PAYMENT_STATUS_CHANGED = 'order.payment_status_changed';
+
     public const ORDER_INVOICED = 'order.invoiced';
 
     public const ACCOUNT_TRANSACTION = 'account.transaction_recorded';
@@ -38,6 +40,7 @@ final class WebhookEvents
             self::ORDER_STATUS_CHANGED => __('Sipariş durumu değişti'),
             self::ORDER_UPDATED => __('Sipariş içeriği düzenlendi'),
             self::ORDER_PAID => __('Sipariş ödendi'),
+            self::ORDER_PAYMENT_STATUS_CHANGED => __('Siparişin ödeme durumu değişti (başarısız, geri alındı, iade)'),
             self::ORDER_INVOICED => __('Sipariş faturalandı'),
             self::ACCOUNT_TRANSACTION => __('Cari hareket kaydedildi'),
             self::STOCK_LOW => __('Stok kritik seviyede'),

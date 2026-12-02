@@ -9,11 +9,13 @@ use App\Enums\Shop\PaymentStatus;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Services\Shop\OrderService;
+use App\Services\Shop\PaymentService;
 use App\Support\Payments\PaymentGateway;
 use App\Support\Payments\PaymentRegistry;
 use App\Support\Payments\ReconcilesPayments;
 use Illuminate\Console\Command;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Throwable;
 
 /**
@@ -28,7 +30,7 @@ final class ExpirePendingPaymentsCommand extends Command
 
     protected $description = 'Zaman aşımına uğrayan bekleyen (kart) ödemeleri başarısız sayar ve stoğu geri ekler.';
 
-    public function handle(PaymentRegistry $payments, OrderService $orders): int
+    public function handle(PaymentRegistry $payments, OrderService $orders, PaymentService $paymentService): int
     {
         $expired = 0;
 
@@ -73,12 +75,11 @@ final class ExpirePendingPaymentsCommand extends Command
                 ->where('status', PaymentStatus::Pending)
                 ->where('updated_at', '<', $cutoff)
                 ->get()
-                ->each(function (Payment $payment) use ($gateway, $reason, &$expired): void {
+                ->each(function (Payment $payment) use ($gateway, $reason, $paymentService, &$expired): void {
                     $this->reconciled($gateway, collect([$payment]));
 
                     // Koşullu: mutabakat ya da gecikmeli bildirim bu arada sonuçlandırdıysa dokunulmaz.
-                    $expired += Payment::query()->whereKey($payment->id)->where('status', PaymentStatus::Pending)
-                        ->update(['status' => PaymentStatus::Failed, 'failed_reason' => $reason]);
+                    $expired += DB::transaction(fn (): bool => $paymentService->failIfPending($payment, $reason)) ? 1 : 0;
                 });
         }
 

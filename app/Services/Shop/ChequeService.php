@@ -97,7 +97,9 @@ class ChequeService
                     'user' => $causer,
                 ]);
 
-                $cheque->payment?->forceFill(['status' => PaymentStatus::Failed, 'failed_reason' => $status->label()])->save();
+                if ($cheque->payment !== null) {
+                    app(PaymentService::class)->transition($cheque->payment, PaymentStatus::Failed, ['failed_reason' => $status->label()]);
+                }
             }
 
             return $previous;

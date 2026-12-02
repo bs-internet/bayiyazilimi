@@ -34,6 +34,8 @@ class OrderPaymentLinkService
     public function __construct(
         private readonly LedgerService $ledger,
         private readonly PaymentRegistry $payments,
+        private readonly OrderService $orders,
+        private readonly PaymentService $paymentRows,
     ) {}
 
     /**
@@ -105,12 +107,39 @@ class OrderPaymentLinkService
     public function start(Order $order, User $user, string $gatewayKey): string
     {
         $payment = DB::transaction(function () use ($order, $user, $gatewayKey): Payment {
-            // Eşzamanlı ödeme / yönetici işlemiyle yarışmasın: sipariş kilitli yeniden okunur.
-            $locked = Order::query()->withoutGlobalScopes()->lockForUpdate()->findOrFail($order->id);
+            // Eşzamanlı ödeme / yönetici işlemiyle yarışmasın: sipariş, diğer yollarla aynı
+            // sırada (önce ödemeleri, sonra kendisi) kilitli yeniden okunur.
+            $locked = Order::query()->withoutGlobalScopes()->findOrFail($order->id);
+            $this->orders->lockOrder($locked);
+
             $amount = $this->payableAmount($locked)
                 ?? throw new ShopException(__('Bu siparişin ödenecek açık tutarı yok.'));
             $gateway = $this->gateways($user, $amount)[$gatewayKey]
                 ?? throw new ShopException(__('Seçilen ödeme yöntemi şu anda kullanılamıyor.'));
+
+            // Sipariş başına tek bekleyen bağlantı ödemesi: aynı yöntem ve tutardaki yeniden
+            // kullanılır (ödeme sayfası yeniden açılır), diğerleri iptal edilir. Böylece iki
+            // sekmede iki kez çekim yapılamaz ve eski deneme düzenlemeyi kilitli tutmaz.
+            $pending = Payment::query()->withoutGlobalScopes()
+                ->where('order_id', $locked->id)
+                ->where('status', PaymentStatus::Pending)
+                ->where('method', '!=', $locked->payment_method)
+                ->whereNull('checkout')
+                ->get();
+
+            $reusable = $pending->first(fn (Payment $p) => $p->method === $gateway->key() && $p->amount->isEqualTo($amount));
+
+            $pending->reject(fn (Payment $p) => $p->is($reusable))
+                ->each(fn (Payment $p) => $this->paymentRows->transition($p, PaymentStatus::Cancelled, [
+                    'failed_reason' => __('Yerine yeni ödeme denemesi açıldı.'),
+                ]));
+
+            if ($reusable !== null) {
+                $reusable->forceFill(['user_id' => $user->id])->save();
+                $reusable->touch();
+
+                return $reusable;
+            }
 
             return Payment::query()->withoutGlobalScopes()->create([
                 'account_id' => $locked->account_id,

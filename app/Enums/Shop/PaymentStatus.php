@@ -69,6 +69,36 @@ enum PaymentStatus: string
     }
 
     /**
+     * Ödeme kaydının (`payments.status`) geçiş haritası. Durumu yalnız
+     * `PaymentService::transition()` yazar; kayıt `Pending` (ya da elle girilen
+     * tahsilatta doğrudan `Paid`) açılır. `Partial` ödeme kaydında kullanılmaz.
+     *
+     * - Bekliyor → Ödendi (sağlayıcı, onay), Başarısız (sağlayıcı, süre aşımı), İptal (yerine yenisi açıldı)
+     * - Ödendi → İade Edildi (kart iadesi, yönetici), İptal (tahsilat ters kaydı, yönetici geri alır),
+     *   Başarısız (çek / senet karşılıksız ya da iade)
+     * - Başarısız → Ödendi (sağlayıcının geç gelen başarılı bildirimi)
+     * - İade Edildi, İptal → son durum
+     *
+     * @return list<self>
+     */
+    public function paymentTargets(): array
+    {
+        return match ($this) {
+            self::Pending => [self::Paid, self::Failed, self::Cancelled],
+            self::Paid => [self::Refunded, self::Cancelled, self::Failed],
+            self::Failed => [self::Paid],
+            self::Partial, self::Refunded, self::Cancelled => [],
+        };
+    }
+
+    public function assertPaymentTransition(self $target): void
+    {
+        if ($this !== $target && ! in_array($target, $this->paymentTargets(), true)) {
+            throw new \LogicException(sprintf('Geçersiz ödeme kaydı geçişi: %s → %s', $this->value, $target->value));
+        }
+    }
+
+    /**
      * Yöneticinin sipariş ekranından seçebileceği ödeme durumları ("Kısmen Ödendi"
      * cari dağıtımdan, "İptal Edildi" yalnız tahsilat kayıtlarında kullanılır).
      *

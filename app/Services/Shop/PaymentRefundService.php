@@ -64,12 +64,22 @@ class PaymentRefundService
         try {
             $gateway->refund($payment, $amount);
         } catch (ShopException $e) {
-            // Sağlayıcı iadeyi reddetti.
-            $refund->forceFill([
-                'status' => RefundStatus::Failed,
-                'failed_reason' => mb_substr($e->getMessage(), 0, 250),
-                'completed_at' => now(),
-            ])->save();
+            // Sağlayıcı iadeyi reddetti. Kilit altında: bu arada yönetici "onayla" ile
+            // sonuçlandırdıysa (yalnız bekleyen iade başarısız olur) kayda dokunulmaz.
+            DB::transaction(function () use ($refund, $e): void {
+                $locked = PaymentRefund::query()->lockForUpdate()->find($refund->id);
+
+                if ($locked === null || $locked->status !== RefundStatus::Pending) {
+                    return;
+                }
+
+                $refund->setRawAttributes($locked->getAttributes(), true);
+                $refund->forceFill([
+                    'status' => RefundStatus::Failed,
+                    'failed_reason' => mb_substr($e->getMessage(), 0, 250),
+                    'completed_at' => now(),
+                ])->save();
+            });
 
             PaymentRefundFailedEvent::dispatch($refund, $causer);
 
@@ -189,7 +199,7 @@ class PaymentRefundService
             $full = $refundedBefore->plus($amount)->isGreaterThanOrEqualTo($paid);
 
             if ($full) {
-                $payment->forceFill(['status' => PaymentStatus::Refunded])->save();
+                app(PaymentService::class)->transition($payment, PaymentStatus::Refunded);
             }
 
             $accountId = $payment->account_id ?? $payment->order?->account_id;

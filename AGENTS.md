@@ -192,6 +192,13 @@ bağlanan modele güvenilmez). `status` başka yerde yazılmaz.
   ödeme cariye alacak yazılır, sipariş açılmaz, `UnappliedPaymentReceivedEvent` yöneticilere bildirir.
   Ödemesi başarısız olan teklif siparişinin teklifi yeniden ödenebilir hale gelir. Kart sürücüsü
   `ReconcilesPayments` uygularsa süre aşımı komutu ödemeyi başarısız saymadan önce sağlayıcıya sorar.
+- **Ödeme kaydı** (`payments.status`) — harita `PaymentStatus::paymentTargets()`; durumu yalnız
+  [PaymentService](app/Services/Shop/PaymentService.php) `transition()` / `failPending()` / `failIfPending()` yazar (kayıt
+  açılışı hariç). Sipariş başına tek bekleyen bağlantı ödemesi: bayi aynı yöntemle yeniden açarsa mevcut kullanılır,
+  başka yöntemde önceki iptal edilir. Sağlayıcının bildirdiği tutar eksikse ödeme siparişe uygulanmaz (`markUnapplied`,
+  cariye alacak); kart ekranında sipariş açılamazsa ödeme "ödendi" kalır, cariye yazılır ve
+  `UnappliedPaymentReceivedEvent` (sipariş null) yöneticilere bildirir. "Ödendi" dışındaki ödeme durumu değişiklikleri
+  `OrderPaymentStatusChangedEvent` yayar (etkinlik kaydı, `order.payment_status_changed` webhook'u).
 - **Kart ekranı** — kart bilgisini mağazanın kendi sayfasında alan sürücüler `CardFormGateway`'i genişletir:
   **sipariş ödeme alınınca açılır.** Ödeme formu siparişle aynı denetimlerden geçer (`OrderService::previewFromCart`,
   kayıt yapmaz) ve yalnız bekleyen ödeme kaydı açılır (`CardCheckout`; form bilgileri + sepet görüntüsü

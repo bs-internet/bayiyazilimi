@@ -9,6 +9,8 @@ use App\Enums\Shop\SaleMode;
 use App\Enums\Shop\StockMovementType;
 use App\Enums\Shop\TransactionType;
 use App\Enums\Status;
+use App\Events\Shop\OrderPaymentStatusChangedEvent;
+use App\Events\Shop\UnappliedPaymentReceivedEvent;
 use App\Exceptions\Shop\ShopException;
 use App\Models\AccountTransaction;
 use App\Models\Currency;
@@ -26,6 +28,7 @@ use App\Services\Shop\StockService;
 use App\Support\Api\ApiAbilities;
 use App\Support\Payments\HostedCardGateway;
 use App\Support\Payments\PaymentRegistry;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -211,6 +214,70 @@ test('the admin sends a card payment link and the dealer pays the order on the p
     $this->actingAs($this->admin)
         ->post(route('panel.shop.orders.payment-link', $order->id))
         ->assertSessionHas('toast.type', 'warning');
+});
+
+test('a dealer opening the card page twice gets one pending payment, never two', function () {
+    $card = fn (string $key) => tap(Mockery::mock(HostedCardGateway::class)->makePartial(), function ($g) use ($key) {
+        $g->shouldReceive('key')->andReturn($key);
+        $g->shouldReceive('label')->andReturn($key);
+        $g->shouldReceive('available')->andReturn(true);
+        app(PaymentRegistry::class)->add($g);
+    });
+    $first = $card('kart_a');
+    $card('kart_b');
+    $order = ($this->place)();
+
+    $this->actingAs($this->member)->post(route('app.shop.orders.pay', $order->id), ['gateway' => 'kart_a']);
+    $this->actingAs($this->member)->post(route('app.shop.orders.pay', $order->id), ['gateway' => 'kart_a']);
+    expect(Payment::query()->where('order_id', $order->id)->where('status', PaymentStatus::Pending)->count())->toBe(1);
+
+    // Başka sürücüye geçince önceki deneme iptal olur.
+    $this->actingAs($this->member)->post(route('app.shop.orders.pay', $order->id), ['gateway' => 'kart_b']);
+    expect(Payment::query()->where('order_id', $order->id)->where('status', PaymentStatus::Pending)->sole()->method)->toBe('kart_b')
+        ->and(Payment::query()->where('order_id', $order->id)->where('status', PaymentStatus::Cancelled)->sole()->method)->toBe('kart_a');
+
+    // İptal edilen denemeye geç gelen başarılı bildirim onu yeniden açmaz.
+    $cancelled = Payment::query()->where('order_id', $order->id)->where('status', PaymentStatus::Cancelled)->sole();
+    (fn () => $this->complete($cancelled, '240.00', 1, []))->call($first);
+    expect($cancelled->fresh()->status)->toBe(PaymentStatus::Cancelled)
+        ->and($order->fresh()->payment_status)->toBe(PaymentStatus::Pending);
+});
+
+test('a short card payment is not applied to the order but credited to the ledger', function () {
+    Event::fake([UnappliedPaymentReceivedEvent::class]);
+    $gateway = Mockery::mock(HostedCardGateway::class)->makePartial();
+    $gateway->shouldReceive('key')->andReturn('test_card');
+    $gateway->shouldReceive('label')->andReturn('Test Kart');
+    $gateway->shouldReceive('available')->andReturn(true);
+    app(PaymentRegistry::class)->add($gateway);
+
+    $order = ($this->place)();
+    $this->actingAs($this->member)->post(route('app.shop.orders.pay', $order->id), ['gateway' => 'test_card']);
+    $payment = Payment::query()->where('order_id', $order->id)->where('status', PaymentStatus::Pending)->sole();
+
+    (fn () => $this->complete($payment, '100.00', 1, []))->call($gateway);
+
+    // Alınan tutar cariye işlenir ve siparişin borcuna dağılır (kısmen ödendi); sipariş ödendi sayılmaz.
+    expect($order->fresh()->payment_status)->toBe(PaymentStatus::Partial)
+        ->and($payment->fresh()->status)->toBe(PaymentStatus::Paid)
+        ->and($payment->fresh()->amount)->toBeMoney('100.00')
+        ->and($this->ledger->balance($this->account->id))->toEqualDecimal('140.0');
+    Event::assertDispatched(UnappliedPaymentReceivedEvent::class, fn ($e) => $e->order?->is($order));
+});
+
+test('a failed or reverted order payment is announced with an event', function () {
+    Event::fake([OrderPaymentStatusChangedEvent::class]);
+
+    $waiting = ($this->place)(confirm: false);
+    app(OrderService::class)->updatePaymentStatus($waiting, PaymentStatus::Failed, $this->admin);
+    Event::assertDispatched(OrderPaymentStatusChangedEvent::class, fn ($e) => $e->order->is($waiting)
+        && $e->previous === PaymentStatus::Pending && $e->previousStatus === OrderStatus::Pending
+        && $e->order->status === OrderStatus::Failed && $e->causer?->is($this->admin));
+
+    $paid = ($this->place)();
+    app(OrderService::class)->updatePaymentStatus($paid, PaymentStatus::Paid, $this->admin);
+    app(OrderService::class)->updatePaymentStatus($paid->fresh(), PaymentStatus::Pending, $this->admin);
+    Event::assertDispatched(OrderPaymentStatusChangedEvent::class, fn ($e) => $e->order->is($paid) && $e->previous === PaymentStatus::Paid);
 });
 
 test('another dealer cannot pay someone else\'s order', function () {

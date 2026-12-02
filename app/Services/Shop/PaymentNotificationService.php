@@ -86,7 +86,12 @@ class PaymentNotificationService
 
             $amount = Money::round($amount ?? $notification->amount);
             // Sipariş kilitli okunur: "siparişi kapatır mı" kararı kart ödemesi / yönetici işlemiyle yarışmasın.
-            $order = $notification->order_id !== null ? Order::query()->withoutGlobalScopes()->lockForUpdate()->find($notification->order_id) : null;
+            // Kilit sırası OrderService::lockOrder ile aynı (önce siparişin ödemeleri, sonra sipariş).
+            $order = $notification->order_id !== null ? Order::query()->withoutGlobalScopes()->find($notification->order_id) : null;
+
+            if ($order !== null) {
+                $this->orders->lockOrder($order);
+            }
 
             $payment = Payment::query()->create([
                 'account_id' => $notification->account_id,
@@ -111,7 +116,7 @@ class PaymentNotificationService
             if ($settlesOrder) {
                 $this->orders->markPaid($order, $causer, __('Havale bildirimi onaylandı (:date).', ['date' => $notification->transfer_date->format('d.m.Y')]), $payment);
             } else {
-                $payment->forceFill(['status' => PaymentStatus::Paid])->save();
+                app(PaymentService::class)->transition($payment, PaymentStatus::Paid);
                 $this->ledger->recordPayment($payment);
             }
 

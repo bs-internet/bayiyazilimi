@@ -6,6 +6,7 @@ use App\Enums\Shop\PaymentStatus;
 use App\Enums\Shop\SaleMode;
 use App\Enums\Shop\StockMovementType;
 use App\Enums\Status;
+use App\Events\Shop\UnappliedPaymentReceivedEvent;
 use App\Http\Controllers\Shop\CheckoutController;
 use App\Models\Carrier;
 use App\Models\Currency;
@@ -27,6 +28,7 @@ use App\Support\Payments\PaymentRegistry;
 use Brick\Math\BigDecimal;
 use Database\Seeders\ShopSeeder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\URL;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -290,4 +292,34 @@ it('masks the card number and hides it from dumps', function () {
         ->and(print_r($card, true))->not->toContain('4111111111111111')->not->toContain('123')
         ->and(CardDetails::luhn('4111111111111111'))->toBeTrue()
         ->and(CardDetails::luhn('4111111111111112'))->toBeFalse();
+});
+
+it('keeps a card payment whose order can no longer be placed and tells the admins', function () {
+    Event::fake([UnappliedPaymentReceivedEvent::class]);
+    $gateway = new ApprovingCardGateway;
+    app(PaymentRegistry::class)->add($gateway);
+    $payment = ($this->startByCard)('test_card');
+
+    // Ödeme sağlayıcıdayken stok tükendi: sipariş açılamaz ama para alındı.
+    app(StockService::class)->change($this->product, Warehouse::query()->where('code', 'DEPO')->first(), -10, StockMovementType::Out);
+    (fn () => $this->complete($payment, '240.00', 1, []))->call($gateway);
+
+    expect($payment->fresh()->status)->toBe(PaymentStatus::Paid)
+        ->and($payment->fresh()->failed_reason)->toContain('sipariş oluşturulamadı')
+        ->and(Order::query()->withoutGlobalScopes()->count())->toBe(0);
+    Event::assertDispatched(UnappliedPaymentReceivedEvent::class, fn ($e) => $e->order === null && $e->payment->is($payment));
+});
+
+it('does not place the order when the provider reports less than the order total', function () {
+    Event::fake([UnappliedPaymentReceivedEvent::class]);
+    $gateway = new ApprovingCardGateway;
+    app(PaymentRegistry::class)->add($gateway);
+    $payment = ($this->startByCard)('test_card');
+
+    (fn () => $this->complete($payment, '100.00', 1, []))->call($gateway);
+
+    expect($payment->fresh()->status)->toBe(PaymentStatus::Paid)
+        ->and($payment->fresh()->amount)->toBeMoney('100.00')
+        ->and(Order::query()->withoutGlobalScopes()->count())->toBe(0);
+    Event::assertDispatched(UnappliedPaymentReceivedEvent::class, fn ($e) => $e->order === null && $e->reason === __('ödenen tutar beklenenden az'));
 });

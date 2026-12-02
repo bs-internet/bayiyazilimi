@@ -17,7 +17,7 @@ class UnappliedPaymentAdminNotification extends Notification implements ShouldQu
     use Queueable;
 
     public function __construct(
-        public readonly Order $order,
+        public readonly ?Order $order,
         public readonly Payment $payment,
         public readonly string $reason,
     ) {}
@@ -40,15 +40,21 @@ class UnappliedPaymentAdminNotification extends Notification implements ShouldQu
      */
     public function toArray(object $notifiable): array
     {
+        $replace = [
+            'amount' => Money::number($this->payment->amount),
+            'currency' => $this->payment->currency_code,
+            'reason' => $this->reason,
+        ];
+
         return [
             'type' => 'shop.unapplied_payment',
-            'order_id' => $this->order->id,
-            'title' => __(':number siparişine uygulanamayan ödeme', ['number' => $this->order->number]),
-            'message' => __(':amount :currency ödeme alındı (:reason); siparişi yeniden açın ya da ödemeyi iade edin.', [
-                'amount' => Money::number($this->payment->amount),
-                'currency' => $this->payment->currency_code,
-                'reason' => $this->reason,
-            ]),
+            'order_id' => $this->order?->id,
+            'title' => $this->order !== null
+                ? __(':number siparişine uygulanamayan ödeme', ['number' => $this->order->number])
+                : __('Siparişi oluşturulamayan kart ödemesi: :reference', ['reference' => $this->payment->merchant_oid]),
+            'message' => $this->order !== null
+                ? __(':amount :currency ödeme alındı (:reason); siparişi yeniden açın ya da ödemeyi iade edin.', $replace)
+                : __(':amount :currency ödeme alındı (:reason); müşteriyle görüşüp siparişi elle açın ya da ödemeyi iade edin.', $replace),
         ];
     }
 }

@@ -19,6 +19,7 @@ use App\Support\Money;
 use Brick\Math\BigNumber;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Yöneticinin elle yazdığı cari kayıtlar: tahsilat (nakit, havale, POS, mahsup,
@@ -30,6 +31,7 @@ class CollectionService
         private readonly LedgerService $ledger,
         private readonly ChequeService $cheques,
         private readonly OrderService $orders,
+        private readonly PaymentService $payments,
     ) {}
 
     /**
@@ -104,9 +106,21 @@ class CollectionService
             ->where('status', OrderStatus::Pending)
             ->where('payment_status', PaymentStatus::Pending)
             ->get()
-            ->each(fn (Order $order) => $this->orders->changeStatus($order, OrderStatus::Processing, [
-                'note' => __('Tahsilat girildi; sipariş onaylandı.'),
-            ], $causer));
+            ->each(function (Order $order) use ($causer): void {
+                // Tahsilat kaydedildi; onay başarısız olursa (sipariş bu arada değişti, kredi engeli …)
+                // hata kullanıcıya dönmez, yoksa yeniden deneyip tahsilatı ikinci kez girebilirdi.
+                try {
+                    $this->orders->changeStatus($order, OrderStatus::Processing, [
+                        'note' => __('Tahsilat girildi; sipariş onaylandı.'),
+                    ], $causer);
+                } catch (ShopException $e) {
+                    $order->histories()->create([
+                        'status' => $order->fresh()?->status ?? $order->status,
+                        'note' => Str::limit(__('Tahsilat girildi ancak sipariş onaylanamadı: :reason', ['reason' => $e->getMessage()]), 250),
+                        'user_id' => $causer->id,
+                    ]);
+                }
+            });
     }
 
     /**
@@ -151,7 +165,7 @@ class CollectionService
                     throw new ShopException(__('Bu cari hareketin ters kaydı zaten yapılmış.'));
                 }
 
-                $payment->forceFill(['status' => PaymentStatus::Cancelled])->save();
+                $this->payments->transition($payment, PaymentStatus::Cancelled);
             }
 
             // Ters kayıt koşullu yazılır: aynı hareket iki kez ters çevrilemez.

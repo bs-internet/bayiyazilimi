@@ -18,7 +18,7 @@ class UnappliedPaymentAdminMail extends Mailable
     use SerializesModels;
 
     public function __construct(
-        public readonly Order $order,
+        public readonly ?Order $order,
         public readonly Payment $payment,
         public readonly string $reason,
     ) {}
@@ -26,7 +26,9 @@ class UnappliedPaymentAdminMail extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: __('Siparişe uygulanamayan ödeme: :number', ['number' => $this->order->number]),
+            subject: $this->order !== null
+                ? __('Siparişe uygulanamayan ödeme: :number', ['number' => $this->order->number])
+                : __('Siparişi oluşturulamayan kart ödemesi: :reference', ['reference' => $this->payment->merchant_oid]),
         );
     }
 
