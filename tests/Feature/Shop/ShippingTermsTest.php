@@ -155,9 +155,8 @@ it('saves the shipping rule on the settings screen, the dealer group and the dea
 
     $this->actingAs($this->admin)->get(route('panel.shop.shipping.index'))
         ->assertInertia(fn (Assert $page) => $page->component('panel/shop/shipping/index')
-            ->where('groups.0.name', 'Kargo Grubu')
-            ->where('dealers.total', 1)
-            ->where('summaries', fn ($s) => isset($s['panel.shop.shipping-settings.edit'])));
+            ->where('summaries', fn ($s) => isset($s['panel.shop.shipping-settings.edit'])
+                && $s['panel.shop.shipping.dealers.index']['text'] === '1 bayide özel kural'));
 });
 
 it('reads and writes the dealer shipping rule over the api', function () {
@@ -214,4 +213,37 @@ it('finds a product and marks it free shipping from the shipping section, then r
 
     $this->actingAs($this->admin)->post(route('panel.shop.shipping.free-products.store'), ['product_id' => 'yok'])
         ->assertSessionHasErrors('product_id');
+});
+
+it('sets dealer group and dealer rules from the shipping section pages', function () {
+    $this->actingAs($this->admin)->get(route('panel.shop.shipping.groups.index'))
+        ->assertInertia(fn (Assert $page) => $page->component('panel/shop/shipping/groups')
+            ->where('groups', fn ($g) => collect($g)->firstWhere('name', 'Kargo Grubu')['rule'] === null));
+
+    $this->actingAs($this->admin)->put(route('panel.shop.shipping.groups.update', $this->group->id), ['shipping_payer' => 'seller'])
+        ->assertSessionHasNoErrors();
+    expect($this->group->fresh()->shipping_payer)->toBe('seller')
+        ->and(($this->place)()->shipping_total)->toBeMoney('0.00');
+
+    // Bayiyi arayıp bayiye özel kural: grubun ücretsiz kargosunun önüne geçer.
+    $this->actingAs($this->admin)->get(route('panel.shop.shipping.dealers.index', ['q' => $this->account->code]))
+        ->assertInertia(fn (Assert $page) => $page->component('panel/shop/shipping/dealers')
+            ->where('dealers.total', 0)
+            ->where('results.0.id', $this->account->id));
+
+    $this->actingAs($this->admin)->put(route('panel.shop.shipping.dealers.update', $this->account->id), ['shipping_payer' => 'buyer', 'free_shipping_threshold' => ''])
+        ->assertSessionHasNoErrors();
+    expect(($this->place)()->shipping_total)->toBeMoney('100.00');
+
+    $this->actingAs($this->admin)->get(route('panel.shop.shipping.dealers.index'))
+        ->assertInertia(fn (Assert $page) => $page->where('dealers.total', 1)->where('dealers.data.0.rule', 'Siparişe eklenir'));
+
+    // Kuralı kaldır: gruptan gelir.
+    $this->actingAs($this->admin)->put(route('panel.shop.shipping.dealers.update', $this->account->id), ['shipping_payer' => '', 'free_shipping_threshold' => ''])
+        ->assertSessionHasNoErrors();
+    expect($this->account->fresh()->shipping_payer)->toBeNull()
+        ->and(($this->place)()->shipping_total)->toBeMoney('0.00');
+
+    $this->actingAs($this->admin)->put(route('panel.shop.shipping.dealers.update', $this->account->id), ['shipping_payer' => 'nobody'])
+        ->assertSessionHasErrors('shipping_payer');
 });

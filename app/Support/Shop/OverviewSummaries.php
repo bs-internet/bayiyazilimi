@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace App\Support\Shop;
 
+use App\Enums\Shop\CustomerType;
 use App\Http\Controllers\Panel\OverviewController;
 use App\Http\Middleware\SiteAccessGate;
+use App\Models\Account;
 use App\Models\BankAccount;
 use App\Models\Carrier;
 use App\Models\Currency;
+use App\Models\DealerGroup;
 use App\Models\Product;
 use App\Models\Tax;
 use App\Models\Unit;
@@ -17,6 +20,7 @@ use App\Services\Shop\ShopSettings;
 use App\Support\Money;
 use Brick\Math\BigNumber;
 use Brick\Math\RoundingMode;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
  * Mağaza ekranlarının bölüm giriş sayfası (Tanımlamalar / Genel Ayarlar) kart özetleri.
@@ -78,6 +82,7 @@ final class OverviewSummaries
         $general = ShippingTerms::general();
         $fee = Money::round(ShopSettings::get('shipping_fee'));
         $active = Carrier::query()->where('status', 'active')->count();
+        $hasRule = fn (Builder $q) => $q->whereNotNull('shipping_payer')->orWhereNotNull('free_shipping_threshold');
 
         $rule = $general->payer->charges()
             ? ($general->threshold->isPositive() ? __('Ücretsiz kargo :amount üzeri', ['amount' => self::money($general->threshold)]) : __('Ücretsiz kargo eşiği yok'))
@@ -90,6 +95,8 @@ final class OverviewSummaries
             'panel.shop.carriers.index' => $general->payer->charges() && $active === 0 && ! $fee->isPositive()
                 ? ['text' => __('Aktif firma yok; kargo ücreti alınmıyor'), 'warning' => true]
                 : ['text' => OverviewController::counts(Carrier::query()->count(), $active, __('firma'))],
+            'panel.shop.shipping.groups.index' => ['text' => __(':count grupta özel kural', ['count' => DealerGroup::query()->where($hasRule)->count()])],
+            'panel.shop.shipping.dealers.index' => ['text' => __(':count bayide özel kural', ['count' => Account::query()->where('type', CustomerType::Dealer->value)->where($hasRule)->count()])],
             'panel.shop.shipping.free-products.index' => ['text' => __(':count ürün', ['count' => Product::query()->where('free_shipping', true)->count()])],
         ];
     }

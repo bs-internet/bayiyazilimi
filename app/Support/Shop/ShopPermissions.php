@@ -187,6 +187,10 @@ final class ShopPermissions
             __('Kargo') => [
                 'panel.shop.shipping-settings.edit' => __('Kargo ayarlarını görüntüle'),
                 'panel.shop.shipping-settings.update' => __('Kargo ayarlarını güncelle'),
+                'panel.shop.shipping.groups.index' => __('Bayi grubu kargo kurallarını listele'),
+                'panel.shop.shipping.groups.update' => __('Bayi grubunun kargo kuralını değiştir'),
+                'panel.shop.shipping.dealers.index' => __('Bayiye özel kargo kurallarını listele'),
+                'panel.shop.shipping.dealers.update' => __('Bayinin kargo kuralını değiştir'),
                 'panel.shop.shipping.free-products.index' => __('Ücretsiz kargolu ürünleri listele'),
                 'panel.shop.shipping.free-products.store' => __('Ürünü ücretsiz kargolu yap'),
                 'panel.shop.shipping.free-products.destroy' => __('Ürünün ücretsiz kargosunu kaldır'),

@@ -295,7 +295,7 @@ madde 1 gereğidir; müşterinin markası bunun yerine geçmez.
 - **Kargo** (Ayarlar › Kargo Yönetimi; `panel.shop.shipping`, giriş sayfası kartları `panel.shop.shipping.summaries`):
   ücret firmanın desi tablosundan ([ShippingService](app/Services/Shop/ShippingService.php)). Kimin ödediği ve ücretsiz
   kargo eşiği [ShippingTerms](app/Support/Shop/ShippingTerms.php) ile çözülür: bayiye özel → bayi grubu → Kargo Ayarları
-  (genel); vitrin açıkken ziyaretçi / mağaza müşterisi için ayrı `retail_*` kuralı. `ShippingPayer`: `buyer` (siparişe
+  (genel); grup ve bayi kuralları Kargo Yönetimi › Bayi Grubu Kuralları / Bayiye Özel Kurallar ekranlarından da verilir (`DealerService::setShippingTerms`); vitrin açıkken ziyaretçi / mağaza müşterisi için ayrı `retail_*` kuralı. `ShippingPayer`: `buyer` (siparişe
   eklenir), `seller` (ücretsiz), `receiver` (alıcı ödemeli: toplama eklenmez). Sipariş o anki ödeyeni `orders.shipping_payer`'da
   tutar; ekranda / e-postada kargo satırı `Order::shippingText()`. Üründeki "ücretsiz kargo" işaretli ürünler desiye girmez; işaret ürün ekranına gitmeden Kargo Yönetimi › Ücretsiz Kargolu Ürünler ekranından da arayıp eklenir / çıkarılır (`ProductService::setFreeShipping`).
   API: hesapta `shipping_payer` / `free_shipping_threshold` (yazılır), siparişte `totals.shipping_payer`.

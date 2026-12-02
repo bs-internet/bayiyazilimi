@@ -45,6 +45,23 @@ class DealerService
         });
     }
 
+    /**
+     * Bayi grubunun ya da bayinin kargo kuralı (Kargo Yönetimi ekranları). Yalnız
+     * gönderilen alanlar değişir; null = üst kural (bayide gruptan, grupta genel).
+     *
+     * @param  array{shipping_payer?: ?string, free_shipping_threshold?: ?string}  $terms
+     */
+    public function setShippingTerms(Account|DealerGroup $model, array $terms, User $causer): void
+    {
+        DB::transaction(function () use ($model, $terms, $causer) {
+            $model->forceFill(array_intersect_key($terms, array_flip(['shipping_payer', 'free_shipping_threshold'])))->save();
+
+            CatalogChangedEvent::dispatch($model, 'dealer', 'updated', $model instanceof DealerGroup
+                ? __(':name bayi grubunun kargo kuralını güncelledi.', ['name' => $model->name])
+                : __(':name bayisinin kargo kuralını güncelledi.', ['name' => $model->title]), $causer);
+        });
+    }
+
     public function deleteGroup(DealerGroup $group, User $causer): void
     {
         DB::transaction(function () use ($group, $causer) {
