@@ -68,7 +68,7 @@ export default function ShippingSettings({
                                         defaultValue={s.shipping_payer}
                                         error={errors.shipping_payer}
                                         description={t(
-                                            'Siparişe eklenir: kargoyu siz gönderirsiniz, ücreti bayiden siparişle alınır. Ücretsiz: kargoyu siz ödersiniz. Alıcı ödemeli: ücret siparişe eklenmez, bayi teslimatta kargo firmasına öder.',
+                                            'Alıcı Öder: kargo ücreti siparişe eklenir, alıcı size öder. Ücretsiz Kargo: kargoyu siz ödersiniz. Teslimatta Kargoya: ücret siparişe eklenmez, alıcı teslim alırken kargo firmasına öder (alıcı ödemeli).',
                                         )}
                                         required
                                     />

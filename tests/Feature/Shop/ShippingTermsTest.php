@@ -236,7 +236,7 @@ it('sets dealer group and dealer rules from the shipping section pages', functio
     expect(($this->place)()->shipping_total)->toBeMoney('100.00');
 
     $this->actingAs($this->admin)->get(route('panel.shop.shipping.dealers.index'))
-        ->assertInertia(fn (Assert $page) => $page->where('dealers.total', 1)->where('dealers.data.0.rule', 'Siparişe eklenir'));
+        ->assertInertia(fn (Assert $page) => $page->where('dealers.total', 1)->where('dealers.data.0.rule', 'Alıcı Öder'));
 
     // Kuralı kaldır: gruptan gelir.
     $this->actingAs($this->admin)->put(route('panel.shop.shipping.dealers.update', $this->account->id), ['shipping_payer' => '', 'free_shipping_threshold' => ''])

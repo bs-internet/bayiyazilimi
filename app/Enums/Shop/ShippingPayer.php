@@ -24,9 +24,9 @@ enum ShippingPayer: string
     public function label(): string
     {
         return match ($this) {
-            self::Buyer => __('Siparişe eklenir'),
-            self::Seller => __('Ücretsiz (biz öderiz)'),
-            self::Receiver => __('Alıcı ödemeli'),
+            self::Buyer => __('Alıcı Öder'),
+            self::Seller => __('Ücretsiz Kargo'),
+            self::Receiver => __('Teslimatta Kargoya'),
         };
     }
 

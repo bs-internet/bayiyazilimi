@@ -47,7 +47,7 @@ type Group = {
 
 type Props = {
     groups: Group[];
-    /** Genel kuralın etiketi (ör. "Siparişe eklenir"). */
+    /** Genel kuralın etiketi (ör. "Alıcı Öder"). */
     general: string;
     shippingOptions: Option<string>[];
 };

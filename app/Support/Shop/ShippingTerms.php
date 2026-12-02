@@ -142,7 +142,7 @@ final readonly class ShippingTerms
         ];
     }
 
-    /** Kısa özet: "Alıcı ödemeli", "Ücretsiz (biz öderiz)", "Siparişe eklenir · 5.000 ₺ üzeri ücretsiz". */
+    /** Kısa özet: "Teslimatta Kargoya", "Ücretsiz Kargo", "Alıcı Öder · 5.000 ₺ üzeri ücretsiz". */
     public static function summary(Account|DealerGroup $model): ?string
     {
         $payer = ShippingPayer::tryFrom((string) $model->shipping_payer);

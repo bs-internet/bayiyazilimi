@@ -8,7 +8,7 @@ import { index } from '@/routes/panel/shop/shipping';
 
 type Props = {
     summaries: Record<string, OverviewSummary>;
-    /** Genel kuralın etiketi (ör. "Siparişe eklenir"). */
+    /** Genel kuralın etiketi (ör. "Alıcı Öder"). */
     general: string;
 };
 
