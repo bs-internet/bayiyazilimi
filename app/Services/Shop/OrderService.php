@@ -273,8 +273,11 @@ class OrderService
                 'subtotal' => $quote->subtotal,
                 'tax_total' => $quote->tax_total,
                 'shipping_total' => $quote->shipping_total,
-                // Teklifin kargosunu yönetici yazar; alıcı ödemeli bayide sipariş de alıcı ödemeli işaretlenir.
-                'shipping_payer' => ShippingTerms::forUser($user)->payer === ShippingPayer::Receiver ? ShippingPayer::Receiver : ShippingPayer::Buyer,
+                // Teklifin kargosunu yönetici yazar. Teklifte kargo ücreti varsa toplama girmiştir:
+                // sipariş alıcı ödemeli işaretlenmez (bayi kargoyu iki kez ödemesin). Ücret yoksa
+                // alıcı ödemeli bayide sipariş de alıcı ödemelidir.
+                'shipping_payer' => ! Money::decimal($quote->shipping_total)->isPositive()
+                    && ShippingTerms::forUser($user)->payer === ShippingPayer::Receiver ? ShippingPayer::Receiver : ShippingPayer::Buyer,
                 'grand_total' => $quote->grand_total,
             ])->save();
 
@@ -1061,6 +1064,12 @@ class OrderService
             $subtotal = Money::add(...$items->map(fn (OrderItem $i) => Money::sub($i->line_total, $i->tax_amount))->all());
             $tax = Money::add(...$items->pluck('tax_amount')->all());
             $shippingTotal = Money::round($shipping);
+
+            // Alıcı ödemeli siparişe kargo ücreti yazılırsa ücret toplama girer: sipariş artık
+            // "alıcı ödemeli" gösterilmez, kargo siparişe eklenmiş olur (bayi kargoyu iki kez ödemesin).
+            if ($shippingTotal->isPositive() && $order->shipping_payer === ShippingPayer::Receiver) {
+                $order->shipping_payer = ShippingPayer::Buyer;
+            }
 
             $order->forceFill([
                 'subtotal' => $subtotal,

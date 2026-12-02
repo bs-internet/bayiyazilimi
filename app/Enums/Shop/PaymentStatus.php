@@ -73,7 +73,7 @@ enum PaymentStatus: string
      * `PaymentService::transition()` yazar; kayıt `Pending` (ya da elle girilen
      * tahsilatta doğrudan `Paid`) açılır. `Partial` ödeme kaydında kullanılmaz.
      *
-     * - Bekliyor → Ödendi (sağlayıcı, onay), Başarısız (sağlayıcı, süre aşımı), İptal (yerine yenisi açıldı)
+     * - Bekliyor → Ödendi (sağlayıcı, onay), Başarısız (sağlayıcı, süre aşımı, yerine yeni bağlantı ödemesi açıldı), İptal
      * - Ödendi → İade Edildi (kart iadesi, yönetici), İptal (tahsilat ters kaydı, yönetici geri alır),
      *   Başarısız (çek / senet karşılıksız ya da iade)
      * - Başarısız → Ödendi (sağlayıcının geç gelen başarılı bildirimi)

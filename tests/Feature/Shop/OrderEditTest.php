@@ -6,6 +6,7 @@ use App\Enums\Shop\CustomerType;
 use App\Enums\Shop\OrderStatus;
 use App\Enums\Shop\PaymentStatus;
 use App\Enums\Shop\SaleMode;
+use App\Enums\Shop\ShippingPayer;
 use App\Enums\Shop\StockMovementType;
 use App\Enums\Shop\TransactionType;
 use App\Enums\Status;
@@ -264,6 +265,22 @@ test('an unpaid payment link is reminded to admins each morning until it is paid
     expect($reminders->run(CarbonImmutable::now()->addDays(3)->addMinute()))->toBe(0);
 });
 
+test('a shipping fee written on a cash-on-delivery order makes the order buyer-paid, so shipping is not paid twice', function () {
+    $order = ($this->place)();
+    $order->forceFill(['shipping_payer' => ShippingPayer::Receiver])->save();
+
+    // Kargo ücretsiz düzenleme alıcı ödemeli kalır.
+    app(OrderService::class)->updateItems($order->fresh(), [($this->line)($this->a, 3, '100')], '0', null, false, $this->admin);
+    expect($order->fresh()->shipping_payer)->toBe(ShippingPayer::Receiver);
+
+    // Ücret yazılınca toplama girer; sipariş artık "alıcı ödemeli" görünmez.
+    app(OrderService::class)->updateItems($order->fresh(), [($this->line)($this->a, 2, '100')], '50', null, false, $this->admin);
+    expect($order->fresh()->shipping_payer)->toBe(ShippingPayer::Buyer)
+        ->and($order->fresh()->grand_total)->toBeMoney('290.00')
+        ->and($order->fresh()->shipping_total)->toBeMoney('50.00')
+        ->and($order->fresh()->shippingText(fn ($v) => (string) $v))->not->toBe('Alıcı ödemeli');
+});
+
 test('a dealer opening the card page twice gets one pending payment, never two', function () {
     $card = fn (string $key) => tap(Mockery::mock(HostedCardGateway::class)->makePartial(), function ($g) use ($key) {
         $g->shouldReceive('key')->andReturn($key);
@@ -271,24 +288,30 @@ test('a dealer opening the card page twice gets one pending payment, never two',
         $g->shouldReceive('available')->andReturn(true);
         app(PaymentRegistry::class)->add($g);
     });
+    Event::fake([UnappliedPaymentReceivedEvent::class]);
     $first = $card('kart_a');
-    $card('kart_b');
+    $second = $card('kart_b');
     $order = ($this->place)();
 
     $this->actingAs($this->member)->post(route('app.shop.orders.pay', $order->id), ['gateway' => 'kart_a']);
     $this->actingAs($this->member)->post(route('app.shop.orders.pay', $order->id), ['gateway' => 'kart_a']);
     expect(Payment::query()->where('order_id', $order->id)->where('status', PaymentStatus::Pending)->count())->toBe(1);
 
-    // Başka sürücüye geçince önceki deneme iptal olur.
+    // Başka sürücüye geçince önceki deneme başarısız sayılır (iptal değil).
     $this->actingAs($this->member)->post(route('app.shop.orders.pay', $order->id), ['gateway' => 'kart_b']);
-    expect(Payment::query()->where('order_id', $order->id)->where('status', PaymentStatus::Pending)->sole()->method)->toBe('kart_b')
-        ->and(Payment::query()->where('order_id', $order->id)->where('status', PaymentStatus::Cancelled)->sole()->method)->toBe('kart_a');
+    $pending = Payment::query()->where('order_id', $order->id)->where('status', PaymentStatus::Pending)->sole();
+    $replaced = Payment::query()->where('order_id', $order->id)->where('status', PaymentStatus::Failed)->sole();
+    expect($pending->method)->toBe('kart_b')->and($replaced->method)->toBe('kart_a');
 
-    // İptal edilen denemeye geç gelen başarılı bildirim onu yeniden açmaz.
-    $cancelled = Payment::query()->where('order_id', $order->id)->where('status', PaymentStatus::Cancelled)->sole();
-    (fn () => $this->complete($cancelled, '240.00', 1, []))->call($first);
-    expect($cancelled->fresh()->status)->toBe(PaymentStatus::Cancelled)
-        ->and($order->fresh()->payment_status)->toBe(PaymentStatus::Pending);
+    // Bayi eski denemeyi diğer sekmede sağlayıcıda tamamlarsa kart çekilmiştir: ödeme siparişe uygulanır.
+    (fn () => $this->complete($replaced, '240.00', 1, []))->call($first);
+    expect($replaced->fresh()->status)->toBe(PaymentStatus::Paid)
+        ->and($order->fresh()->payment_status)->toBe(PaymentStatus::Paid);
+
+    // Yeni deneme de tamamlanırsa para kaybolmaz: sipariş zaten ödendiği için cariye alacak yazılır.
+    (fn () => $this->complete($pending, '240.00', 1, []))->call($second);
+    expect($pending->fresh()->status)->toBe(PaymentStatus::Paid);
+    Event::assertDispatched(UnappliedPaymentReceivedEvent::class, fn ($e) => $e->payment->is($pending));
 });
 
 test('a short card payment is not applied to the order but credited to the ledger', function () {

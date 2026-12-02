@@ -198,7 +198,8 @@ bağlanan modele güvenilmez). `status` başka yerde yazılmaz.
 - **Ödeme kaydı** (`payments.status`) — harita `PaymentStatus::paymentTargets()`; durumu yalnız
   [PaymentService](app/Services/Shop/PaymentService.php) `transition()` / `failPending()` / `failIfPending()` yazar (kayıt
   açılışı hariç). Sipariş başına tek bekleyen bağlantı ödemesi: bayi aynı yöntemle yeniden açarsa mevcut kullanılır,
-  başka yöntemde önceki iptal edilir. Sağlayıcının bildirdiği tutar eksikse ödeme siparişe uygulanmaz (`markUnapplied`,
+  başka yöntemde önceki "başarısız" sayılır (iptal değil: bayi eski denemeyi sağlayıcıda tamamlarsa geç gelen
+  başarılı bildirim işlenir; sipariş o arada ödendiyse tutar cariye alacak yazılır). Sağlayıcının bildirdiği tutar eksikse ödeme siparişe uygulanmaz (`markUnapplied`,
   cariye alacak); kart ekranında sipariş açılamazsa ödeme "ödendi" kalır, cariye yazılır ve
   `UnappliedPaymentReceivedEvent` (sipariş null) yöneticilere bildirir. "Ödendi" dışındaki ödeme durumu değişiklikleri
   `OrderPaymentStatusChangedEvent` yayar (etkinlik kaydı, `order.payment_status_changed` webhook'u).
@@ -297,7 +298,7 @@ madde 1 gereğidir; müşterinin markası bunun yerine geçmez.
   kargo eşiği [ShippingTerms](app/Support/Shop/ShippingTerms.php) ile çözülür: bayiye özel → bayi grubu → Kargo Ayarları
   (genel); grup ve bayi kuralları Kargo Yönetimi › Bayi Grubu Kuralları / Bayiye Özel Kurallar ekranlarından da verilir (`DealerService::setShippingTerms`); vitrin açıkken ziyaretçi / mağaza müşterisi için ayrı `retail_*` kuralı. `ShippingPayer`: `buyer` (siparişe
   eklenir), `seller` (ücretsiz), `receiver` (alıcı ödemeli: toplama eklenmez). Sipariş o anki ödeyeni `orders.shipping_payer`'da
-  tutar; ekranda / e-postada kargo satırı `Order::shippingText()`. Üründeki "ücretsiz kargo" işaretli ürünler desiye girmez; işaret ürün ekranına gitmeden Kargo Yönetimi › Ücretsiz Kargolu Ürünler ekranından da arayıp eklenir / çıkarılır (`ProductService::setFreeShipping`).
+  tutar; kargo ücreti toplama girmiş sipariş (ücretli teklif, düzenlemede yazılan ücret) alıcı ödemeli işaretlenmez; ekranda / e-postada kargo satırı `Order::shippingText()`. Üründeki "ücretsiz kargo" işaretli ürünler desiye girmez; işaret ürün ekranına gitmeden Kargo Yönetimi › Ücretsiz Kargolu Ürünler ekranından da arayıp eklenir / çıkarılır (`ProductService::setFreeShipping`).
   API: hesapta `shipping_payer` / `free_shipping_threshold` (yazılır), siparişte `totals.shipping_payer`.
 - **Medya:** çok biçimli `media` tablosu, `MediaService::attach/detach/reorder`, modelde `HasMedia`.
   Üyeye ait dosyalar `public|private/{hesap kodu}`, genel dosyalar `public|private/media` altında.

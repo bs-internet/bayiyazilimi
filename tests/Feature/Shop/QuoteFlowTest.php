@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
+use App\Enums\Shop\CustomerType;
 use App\Enums\Shop\OrderStatus;
 use App\Enums\Shop\QuoteStatus;
 use App\Enums\Shop\SaleMode;
+use App\Enums\Shop\ShippingPayer;
 use App\Enums\Shop\StockMovementType;
 use App\Enums\Status;
 use App\Exceptions\Shop\ShopException;
@@ -156,6 +158,24 @@ it('turns a quote into an order only once even when a stale copy is submitted ag
     expect($quote->fresh()->status)->toBe(QuoteStatus::Ordered)
         ->and(Order::query()->where('quote_id', $quote->id)->count())->toBe(1)
         ->and($this->product->fresh()->stock)->toBe(47);
+});
+
+it('keeps a quoted shipping fee in the total without also marking the order cash-on-delivery', function () {
+    $this->dealer->account->update(['type' => CustomerType::Dealer, 'shipping_payer' => 'receiver']);
+    $approved = fn (array $extra) => tap(app(QuoteService::class)->save(null, adminQuotePayload($this->dealer, $this->product, $extra), $this->admin), function (Quote $q) {
+        app(QuoteService::class)->send($q, $this->admin);
+        app(QuoteService::class)->approve($q->fresh(), $this->dealer);
+    })->fresh();
+
+    // Teklifte kargo ücreti var: toplama girmiştir, sipariş alıcı ödemeli değildir.
+    $order = app(OrderService::class)->placeFromQuote($approved([]), quoteCheckoutPayload(), $this->dealer->fresh());
+    expect($order->shipping_payer)->toBe(ShippingPayer::Buyer)
+        ->and($order->shipping_total)->toBeMoney('120.00')
+        ->and($order->grand_total)->toEqualDecimal('409.8');
+
+    // Kargo ücreti yok: bayinin kuralı geçerli, sipariş alıcı ödemeli.
+    $order = app(OrderService::class)->placeFromQuote($approved(['shipping_total' => '0']), quoteCheckoutPayload(), $this->dealer->fresh());
+    expect($order->shipping_payer)->toBe(ShippingPayer::Receiver);
 });
 
 it('mails the customer on every order status change, adding the note only when asked', function () {

@@ -121,8 +121,10 @@ class OrderPaymentLinkService
                 ?? throw new ShopException(__('Seçilen ödeme yöntemi şu anda kullanılamıyor.'));
 
             // Sipariş başına tek bekleyen bağlantı ödemesi: aynı yöntem ve tutardaki yeniden
-            // kullanılır (ödeme sayfası yeniden açılır), diğerleri iptal edilir. Böylece iki
-            // sekmede iki kez çekim yapılamaz ve eski deneme düzenlemeyi kilitli tutmaz.
+            // kullanılır (ödeme sayfası yeniden açılır), diğerleri kapanır. Böylece eski deneme
+            // düzenlemeyi kilitli tutmaz. "İptal" değil "Başarısız" yapılır: bayi eski denemeyi
+            // başka sekmede sağlayıcı sayfasında tamamlarsa geç gelen başarılı bildirim yine
+            // işlenir (Başarısız → Ödendi); sipariş o arada ödendiyse tutar cariye alacak yazılır.
             $pending = Payment::query()->withoutGlobalScopes()
                 ->where('order_id', $locked->id)
                 ->where('status', PaymentStatus::Pending)
@@ -133,7 +135,7 @@ class OrderPaymentLinkService
             $reusable = $pending->first(fn (Payment $p) => $p->method === $gateway->key() && $p->amount->isEqualTo($amount));
 
             $pending->reject(fn (Payment $p) => $p->is($reusable))
-                ->each(fn (Payment $p) => $this->paymentRows->transition($p, PaymentStatus::Cancelled, [
+                ->each(fn (Payment $p) => $this->paymentRows->transition($p, PaymentStatus::Failed, [
                     'failed_reason' => __('Yerine yeni ödeme denemesi açıldı.'),
                 ]));
 
