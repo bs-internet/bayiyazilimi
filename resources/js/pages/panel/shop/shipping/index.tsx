@@ -23,15 +23,6 @@ type Props = {
             url: string | null;
         })[];
     } | null;
-    products: {
-        total: number;
-        items: {
-            id: string;
-            name: string;
-            sku: string;
-            url: string | null;
-        }[];
-    } | null;
     limit: number;
 };
 
@@ -71,7 +62,6 @@ export default function ShippingOverview({
     general,
     groups,
     dealers,
-    products,
     limit,
 }: Props) {
     return (
@@ -83,7 +73,7 @@ export default function ShippingOverview({
                     compact
                     title={t('Genel Bakış')}
                     description={t(
-                        'Kural sırası: bayiye özel kural, yoksa bayi grubunun kuralı, yoksa genel kural (:general). Ücretsiz kargolu ürünler desi hesabına girmez.',
+                        'Kural sırası: bayiye özel kural, yoksa bayi grubunun kuralı, yoksa genel kural (:general). Ücretsiz kargolu ürünler kargo hesabına girmez.',
                         { general },
                     )}
                 />
@@ -177,36 +167,6 @@ export default function ShippingOverview({
                             </ul>
                         )}
                         <More total={dealers.total} limit={limit} />
-                    </SectionCard>
-                )}
-
-                {products !== null && (
-                    <SectionCard
-                        title={t('Ücretsiz kargolu ürünler')}
-                        description={t(
-                            'Ürün düzenleme ekranındaki "Ücretsiz kargo" işareti. Sepetteki ürünlerin hepsi işaretliyse kargo ücretsizdir.',
-                        )}
-                    >
-                        {products.items.length === 0 ? (
-                            <Empty>{t('Ücretsiz kargolu ürün yok.')}</Empty>
-                        ) : (
-                            <ul className="divide-y text-sm">
-                                {products.items.map((p) => (
-                                    <li
-                                        key={p.id}
-                                        className="flex flex-wrap items-center justify-between gap-2 py-2"
-                                    >
-                                        <MaybeLink url={p.url}>
-                                            {p.name}
-                                        </MaybeLink>
-                                        <span className="text-muted-foreground">
-                                            {p.sku}
-                                        </span>
-                                    </li>
-                                ))}
-                            </ul>
-                        )}
-                        <More total={products.total} limit={limit} />
                     </SectionCard>
                 )}
             </Page>

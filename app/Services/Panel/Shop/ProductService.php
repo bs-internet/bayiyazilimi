@@ -70,6 +70,22 @@ class ProductService
         });
     }
 
+    /**
+     * Ürünün "ücretsiz kargo" işareti (Kargo Yönetimi › Ücretsiz Kargolu Ürünler).
+     */
+    public function setFreeShipping(Product $product, bool $free, User $causer): void
+    {
+        if ($product->free_shipping === $free) {
+            return;
+        }
+
+        $product->update(['free_shipping' => $free]);
+
+        CatalogChangedEvent::dispatch($product, 'product', 'updated', $free
+            ? __(':sku - :name ürününü ücretsiz kargolu yaptı.', ['sku' => $product->sku, 'name' => $product->name])
+            : __(':sku - :name ürününün ücretsiz kargosunu kaldırdı.', ['sku' => $product->sku, 'name' => $product->name]), $causer);
+    }
+
     public function delete(Product $product, User $causer): void
     {
         DB::transaction(function () use ($product, $causer) {

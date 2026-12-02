@@ -189,3 +189,29 @@ it('groups system tools under one menu and lists shipping as its own section', f
                 ->and(collect($items->firstWhere('key', 'panel.shop.shipping')['items'])->pluck('key')->all())->toContain('panel.shop.carriers.index');
         });
 });
+
+it('finds a product and marks it free shipping from the shipping section, then removes it', function () {
+    $other = Product::create([
+        'sku' => 'KRG-2', 'name' => 'Kargo Kutusu', 'slug' => 'kargo-kutusu', 'price' => 10,
+        'currency_id' => $this->try->id, 'tax_rate' => 20, 'sale_mode' => SaleMode::Cart, 'status' => Status::Active, 'free_shipping' => true,
+    ]);
+
+    // Arama yalnız henüz ücretsiz kargolu olmayan ürünleri getirir.
+    $this->actingAs($this->admin)->get(route('panel.shop.shipping.free-products.index', ['q' => 'Kargo']))
+        ->assertInertia(fn (Assert $page) => $page->component('panel/shop/shipping/free-products')
+            ->where('products.total', 1)
+            ->where('products.data.0.id', $other->id)
+            ->where('results', fn ($r) => collect($r)->pluck('id')->all() === [$this->product->id]));
+
+    $this->actingAs($this->admin)->post(route('panel.shop.shipping.free-products.store'), ['product_id' => $this->product->id])
+        ->assertSessionHasNoErrors();
+    expect($this->product->fresh()->free_shipping)->toBeTrue()
+        ->and(($this->place)()->shipping_total)->toBeMoney('0.00');
+
+    $this->actingAs($this->admin)->delete(route('panel.shop.shipping.free-products.destroy', $this->product->id))
+        ->assertSessionHasNoErrors();
+    expect($this->product->fresh()->free_shipping)->toBeFalse();
+
+    $this->actingAs($this->admin)->post(route('panel.shop.shipping.free-products.store'), ['product_id' => 'yok'])
+        ->assertSessionHasErrors('product_id');
+});

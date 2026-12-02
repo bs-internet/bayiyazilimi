@@ -203,6 +203,15 @@ final class ShopMenu
                     'permission' => 'panel.shop.carriers.index',
                     'order' => 20,
                 ],
+                [
+                    'key' => 'panel.shop.shipping.free-products.index',
+                    'title' => __('Ücretsiz Kargolu Ürünler'),
+                    'href' => route('panel.shop.shipping.free-products.index'),
+                    'icon' => 'packageCheck',
+                    'description' => __('Kargo ücreti alınmayan ürünler; arayıp ekleyin, çıkarın.'),
+                    'permission' => 'panel.shop.shipping.free-products.index',
+                    'order' => 30,
+                ],
             ],
         ]);
 

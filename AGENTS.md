@@ -297,7 +297,7 @@ madde 1 gereğidir; müşterinin markası bunun yerine geçmez.
   kargo eşiği [ShippingTerms](app/Support/Shop/ShippingTerms.php) ile çözülür: bayiye özel → bayi grubu → Kargo Ayarları
   (genel); vitrin açıkken ziyaretçi / mağaza müşterisi için ayrı `retail_*` kuralı. `ShippingPayer`: `buyer` (siparişe
   eklenir), `seller` (ücretsiz), `receiver` (alıcı ödemeli: toplama eklenmez). Sipariş o anki ödeyeni `orders.shipping_payer`'da
-  tutar; ekranda / e-postada kargo satırı `Order::shippingText()`. Üründeki "ücretsiz kargo" işaretli ürünler desiye girmez.
+  tutar; ekranda / e-postada kargo satırı `Order::shippingText()`. Üründeki "ücretsiz kargo" işaretli ürünler desiye girmez; işaret ürün ekranına gitmeden Kargo Yönetimi › Ücretsiz Kargolu Ürünler ekranından da arayıp eklenir / çıkarılır (`ProductService::setFreeShipping`).
   API: hesapta `shipping_payer` / `free_shipping_threshold` (yazılır), siparişte `totals.shipping_payer`.
 - **Medya:** çok biçimli `media` tablosu, `MediaService::attach/detach/reorder`, modelde `HasMedia`.
   Üyeye ait dosyalar `public|private/{hesap kodu}`, genel dosyalar `public|private/media` altında.

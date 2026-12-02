@@ -9,6 +9,7 @@ use App\Http\Middleware\SiteAccessGate;
 use App\Models\BankAccount;
 use App\Models\Carrier;
 use App\Models\Currency;
+use App\Models\Product;
 use App\Models\Unit;
 use App\Services\Shop\ExchangeRateService;
 use App\Services\Shop\ShopSettings;
@@ -74,6 +75,7 @@ final class OverviewSummaries
             'panel.shop.carriers.index' => $general->payer->charges() && $active === 0 && ! $fee->isPositive()
                 ? ['text' => __('Aktif firma yok; kargo ücreti alınmıyor'), 'warning' => true]
                 : ['text' => OverviewController::counts(Carrier::query()->count(), $active, __('firma'))],
+            'panel.shop.shipping.free-products.index' => ['text' => __(':count ürün', ['count' => Product::query()->where('free_shipping', true)->count()])],
         ];
     }
 

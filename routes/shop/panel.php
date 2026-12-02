@@ -16,6 +16,7 @@ use App\Http\Controllers\Panel\Shop\CustomerTypeController;
 use App\Http\Controllers\Panel\Shop\DealerGroupController;
 use App\Http\Controllers\Panel\Shop\ExchangeRateController;
 use App\Http\Controllers\Panel\Shop\ExportController;
+use App\Http\Controllers\Panel\Shop\FreeShippingProductController;
 use App\Http\Controllers\Panel\Shop\ImportController;
 use App\Http\Controllers\Panel\Shop\LedgerSettingsController;
 use App\Http\Controllers\Panel\Shop\OrderController;
@@ -302,6 +303,12 @@ Route::prefix('shop')->name('shop.')->group(function () {
 
     // Kargo Yönetimi giriş sayfası (bölüm kartları ve özel kargo kuralları).
     Route::get('shipping', [ShippingOverviewController::class, 'index'])->name('shipping.index');
+
+    Route::controller(FreeShippingProductController::class)->prefix('shipping/free-products')->name('shipping.free-products.')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'store')->name('store');
+        Route::delete('/{product}', 'destroy')->name('destroy');
+    });
 
     Route::controller(ShippingSettingsController::class)->prefix('shipping-settings')->name('shipping-settings.')->group(function () {
         Route::get('/', 'edit')->name('edit');

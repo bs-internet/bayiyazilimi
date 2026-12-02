@@ -169,8 +169,6 @@ final class ShopPermissions
                 'panel.shop.exchange-rates.sync' => __('Kurları TCMB\'den çek'),
                 'panel.shop.exchange-rates.store' => __('Para birimi ekle'),
                 'panel.shop.exchange-rates.settings' => __('TCMB ayarlarını güncelle'),
-                'panel.shop.shipping-settings.edit' => __('Kargo ayarlarını görüntüle'),
-                'panel.shop.shipping-settings.update' => __('Kargo ayarlarını güncelle'),
             ],
             __('Birimler') => [
                 'panel.shop.units.index' => __('Birimleri listele'),
@@ -187,6 +185,11 @@ final class ShopPermissions
                 'panel.shop.bank-accounts.discount' => __('Havale indirimini düzenle'),
             ],
             __('Kargo') => [
+                'panel.shop.shipping-settings.edit' => __('Kargo ayarlarını görüntüle'),
+                'panel.shop.shipping-settings.update' => __('Kargo ayarlarını güncelle'),
+                'panel.shop.shipping.free-products.index' => __('Ücretsiz kargolu ürünleri listele'),
+                'panel.shop.shipping.free-products.store' => __('Ürünü ücretsiz kargolu yap'),
+                'panel.shop.shipping.free-products.destroy' => __('Ürünün ücretsiz kargosunu kaldır'),
                 'panel.shop.carriers.index' => __('Kargo firmalarını listele'),
                 'panel.shop.carriers.store' => __('Kargo firması ekle'),
                 'panel.shop.carriers.edit' => __('Kargo firması düzenleme ekranı'),

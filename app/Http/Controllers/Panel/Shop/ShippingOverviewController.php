@@ -8,7 +8,6 @@ use App\Enums\Shop\CustomerType;
 use App\Http\Controllers\Controller;
 use App\Models\Account;
 use App\Models\DealerGroup;
-use App\Models\Product;
 use App\Models\User;
 use App\Support\Shop\OverviewSummaries;
 use App\Support\Shop\ShippingTerms;
@@ -20,7 +19,7 @@ use Inertia\Response;
 /**
  * Kargo Yönetimi giriş sayfası: bölüm kartları (Kargo Ayarları, Kargo Firmaları,
  * eklentilerin ekranları) ve genelden ayrılan kurallar: kendi kargo kuralı olan
- * bayi grupları ve bayiler, ücretsiz kargolu ürünler. Her liste yalnız ilgili
+ * bayi grupları ve bayiler. Ücretsiz kargolu ürünler kendi ekranındadır. Her liste yalnız ilgili
  * ekranı görebilen yöneticiye gönderilir.
  *
  * Eklentiler kart özeti için `panel.shop.shipping.summaries` filtresine
@@ -63,21 +62,6 @@ class ShippingOverviewController extends Controller
             ];
         }
 
-        $products = null;
-        if ($user->can('panel.shop.products.index')) {
-            $query = Product::query()->where('free_shipping', true);
-            $products = [
-                'total' => (clone $query)->count(),
-                'items' => $query->orderBy('name')->limit(self::LIST_LIMIT)->get(['id', 'name', 'sku'])
-                    ->map(fn (Product $p) => [
-                        'id' => $p->id,
-                        'name' => $p->name,
-                        'sku' => $p->sku,
-                        'url' => $user->can('panel.shop.products.edit') ? route('panel.shop.products.edit', $p) : null,
-                    ])->all(),
-            ];
-        }
-
         $summaries = hooks()->apply('panel.shop.shipping.summaries', OverviewSummaries::shipping());
 
         return Inertia::render('panel/shop/shipping/index', [
@@ -88,7 +72,6 @@ class ShippingOverviewController extends Controller
             'general' => ShippingTerms::general()->payer->label(),
             'groups' => $groups,
             'dealers' => $dealers,
-            'products' => $products,
             'limit' => self::LIST_LIMIT,
         ]);
     }
