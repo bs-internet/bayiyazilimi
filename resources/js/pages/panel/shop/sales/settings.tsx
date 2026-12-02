@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { FieldGroup } from '@/components/ui/field';
 import { Spinner } from '@/components/ui/spinner';
 import { t } from '@/lib/i18n';
+import { index as salesIndex } from '@/routes/panel/shop/sales';
 import { edit, update } from '@/routes/panel/shop/sales-settings';
 import type { ShopOption } from '@/types';
 
@@ -153,5 +154,8 @@ export default function SalesSettings({ settings: s, storefront }: Props) {
 }
 
 SalesSettings.layout = {
-    breadcrumbs: [{ title: t('Satış Ayarları'), href: edit() }],
+    breadcrumbs: [
+        { title: t('Satış ve Ödeme'), href: salesIndex() },
+        { title: t('Satış Ayarları'), href: edit() },
+    ],
 };

@@ -172,6 +172,60 @@ final class ShopMenu
             ],
         ]);
 
+        // Satış ve Ödeme: satış kuralları, ödeme yöntemleri (cari), havale hesapları ve
+        // KDV oranları (çekirdeğin Tanımlamalar'ındaki ekran buraya taşınır). Alt öğeler
+        // bölümün iç menüsüdür; eklentiler `child('panel', 'panel.shop.sales', …)` ile ekran
+        // ekler, Genel Bakış kartları `panel.shop.sales.summaries`.
+        $menu->removeChild('panel', 'settings', 'panel.tools.definitions', 'panel.tools.definitions.taxes.index');
+        $menu->add('panel', 'settings', [
+            'key' => 'panel.shop.sales',
+            'title' => __('Satış ve Ödeme'),
+            'href' => route('panel.shop.sales.index'),
+            'icon' => 'creditCard',
+            'permission' => 'panel.shop.sales-settings.edit',
+            'order' => 33,
+            'collapsible' => false,
+            'items' => [
+                ['key' => 'panel.shop.sales.index', 'title' => __('Genel Bakış'), 'href' => route('panel.shop.sales.index'), 'icon' => 'layoutGrid', 'order' => 0],
+                [
+                    'key' => 'panel.shop.sales-settings.edit',
+                    'title' => __('Satış Ayarları'),
+                    'href' => route('panel.shop.sales-settings.edit'),
+                    'icon' => 'tag',
+                    'description' => __('Fiyat gösterimi (KDV dahil / hariç), teklif geçerlilik ve iade süreleri.'),
+                    'permission' => 'panel.shop.sales-settings.edit',
+                    'order' => 10,
+                ],
+                [
+                    'key' => 'panel.shop.ledger-settings.edit',
+                    'title' => __('Cari Ayarları'),
+                    'href' => route('panel.shop.ledger-settings.edit'),
+                    'icon' => 'wallet',
+                    'description' => __('Ödeme yöntemlerinin en düşük tutarı, vade uyarısı, çek / senet.'),
+                    'permission' => 'panel.shop.ledger-settings.edit',
+                    'order' => 20,
+                ],
+                [
+                    'key' => 'panel.shop.bank-accounts.index',
+                    'title' => __('Banka Hesapları'),
+                    'href' => route('panel.shop.bank-accounts.index'),
+                    'icon' => 'landmark',
+                    'description' => __('Havale / EFT hesapları ve ödeme seçeneği.'),
+                    'permission' => 'panel.shop.bank-accounts.index',
+                    'order' => 30,
+                ],
+                [
+                    'key' => 'panel.tools.definitions.taxes.index',
+                    'title' => __('Vergi Oranları'),
+                    'href' => route('panel.tools.definitions.taxes.index'),
+                    'icon' => 'percent',
+                    'description' => __('Ürünlerde seçilen KDV oranları.'),
+                    'permission' => 'panel.tools.definitions.taxes.index',
+                    'order' => 40,
+                ],
+            ],
+        ]);
+
         // Kargo Yönetimi: genel kural, firmalar / desi tabloları ve bayi grubu / bayi /
         // ürün kuralları. Eklentiler (ör. sevkiyat) `child('panel', 'panel.shop.shipping', …)`
         // ile bu bölüme ekran ekler; Genel Bakış kartları `panel.shop.shipping.summaries`.
@@ -244,33 +298,6 @@ final class ShopMenu
             'description' => __('Mal kabulde seçilen tedarikçiler.'),
             'permission' => 'panel.shop.suppliers.index',
             'order' => 47,
-        ]);
-        $menu->addChild('panel', 'settings', 'panel.tools.definitions', [
-            'key' => 'panel.shop.sales-settings.edit',
-            'title' => __('Satış Ayarları'),
-            'href' => route('panel.shop.sales-settings.edit'),
-            'icon' => 'tag',
-            'description' => __('Fiyat gösterimi (KDV dahil / hariç), teklif geçerlilik ve iade süreleri.'),
-            'permission' => 'panel.shop.sales-settings.edit',
-            'order' => 53,
-        ]);
-        $menu->addChild('panel', 'settings', 'panel.tools.definitions', [
-            'key' => 'panel.shop.ledger-settings.edit',
-            'title' => __('Cari Ayarları'),
-            'href' => route('panel.shop.ledger-settings.edit'),
-            'icon' => 'wallet',
-            'description' => __('Ödeme yöntemlerinin en düşük tutarı, vade uyarısı, çek / senet.'),
-            'permission' => 'panel.shop.ledger-settings.edit',
-            'order' => 56,
-        ]);
-        $menu->addChild('panel', 'settings', 'panel.tools.definitions', [
-            'key' => 'panel.shop.bank-accounts.index',
-            'title' => __('Banka Hesapları'),
-            'href' => route('panel.shop.bank-accounts.index'),
-            'icon' => 'landmark',
-            'description' => __('Havale / EFT hesapları ve ödeme seçeneği.'),
-            'permission' => 'panel.shop.bank-accounts.index',
-            'order' => 55,
         ]);
         $menu->addChild('panel', 'settings', 'panel.tools.definitions', [
             'key' => 'panel.shop.contracts.index',

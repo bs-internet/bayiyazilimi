@@ -48,6 +48,7 @@ import {
     store,
     update,
 } from '@/routes/panel/shop/bank-accounts';
+import { index as salesIndex } from '@/routes/panel/shop/sales';
 import type { ShopOption, Status } from '@/types';
 
 type AccountRow = {
@@ -456,5 +457,8 @@ export default function BankAccountIndex({
 }
 
 BankAccountIndex.layout = {
-    breadcrumbs: [{ title: t('Banka Hesapları'), href: index() }],
+    breadcrumbs: [
+        { title: t('Satış ve Ödeme'), href: salesIndex() },
+        { title: t('Banka Hesapları'), href: index() },
+    ],
 };

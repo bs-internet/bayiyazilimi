@@ -32,6 +32,7 @@ class EnsureRoutePermission
         'panel.tools.definitions.index',
         'panel.settings.general.overview',
         'panel.shop.shipping.index',
+        'panel.shop.sales.index',
     ];
 
     /**

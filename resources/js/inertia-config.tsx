@@ -17,6 +17,7 @@ import PanelCampaignsLayout from '@/layouts/panel/shop/campaigns/layout';
 import PanelShopLayout from '@/layouts/panel/shop/layout';
 import PanelPaymentsLayout from '@/layouts/panel/shop/payments/layout';
 import PanelReportsLayout from '@/layouts/panel/shop/reports/layout';
+import PanelSalesLayout from '@/layouts/panel/shop/sales/layout';
 import PanelShippingLayout from '@/layouts/panel/shop/shipping/layout';
 import PanelActivityLayout from '@/layouts/panel/tools/activity/layout';
 import PanelCacheLayout from '@/layouts/panel/tools/cache/layout';
@@ -112,6 +113,10 @@ export const layout = (name: string) => {
             return [PanelLayout, PanelActivityLayout];
         case name.startsWith('panel/tools/cache/'):
             return [PanelLayout, PanelCacheLayout];
+        // Vergi Oranları çekirdeğin Tanımlamalar ekranıdır ama menüde Satış ve Ödeme altındadır.
+        case name.startsWith('panel/tools/definitions/tax/'):
+        case name.startsWith('panel/shop/sales/'):
+            return [PanelLayout, PanelSalesLayout];
         case name.startsWith('panel/tools/definitions/'):
             return [PanelLayout, PanelDefinitionsLayout];
         case name.startsWith('panel/shop/campaigns/'):

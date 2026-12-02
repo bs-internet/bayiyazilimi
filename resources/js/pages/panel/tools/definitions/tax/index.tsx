@@ -28,10 +28,11 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { t } from '@/lib/i18n';
-import { dashboard } from '@/routes';
+import { index as salesIndex } from '@/routes/panel/shop/sales';
 import {
     deleted as taxDeleted,
     destroy as taxDestroy,
+    index as taxIndex,
     status as taxStatus,
     store as taxStore,
     update as taxUpdate,
@@ -387,9 +388,7 @@ export default function TaxIndex({ taxes, defaults }: Props) {
 
 TaxIndex.layout = {
     breadcrumbs: [
-        {
-            title: t('Vergi Oranları'),
-            href: dashboard(),
-        },
+        { title: t('Satış ve Ödeme'), href: salesIndex() },
+        { title: t('Vergi Oranları'), href: taxIndex() },
     ],
 };

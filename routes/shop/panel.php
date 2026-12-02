@@ -26,6 +26,7 @@ use App\Http\Controllers\Panel\Shop\ProductController;
 use App\Http\Controllers\Panel\Shop\QuoteController;
 use App\Http\Controllers\Panel\Shop\ReportController;
 use App\Http\Controllers\Panel\Shop\ReturnController;
+use App\Http\Controllers\Panel\Shop\SalesOverviewController;
 use App\Http\Controllers\Panel\Shop\SalesSettingsController;
 use App\Http\Controllers\Panel\Shop\ShippingOverviewController;
 use App\Http\Controllers\Panel\Shop\ShippingSettingsController;
@@ -288,6 +289,9 @@ Route::prefix('shop')->name('shop.')->group(function () {
         Route::get('/', 'edit')->name('edit');
         Route::put('/', 'update')->name('update');
     });
+
+    // Satış ve Ödeme giriş sayfası (bölüm kartları).
+    Route::get('sales', [SalesOverviewController::class, 'index'])->name('sales.index');
 
     Route::controller(SalesSettingsController::class)->prefix('sales-settings')->name('sales-settings.')->group(function () {
         Route::get('/', 'edit')->name('edit');

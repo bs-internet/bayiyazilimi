@@ -20,7 +20,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Tanımlamalar › Cari Ayarları: ödeme yöntemlerinin en düşük
+ * Satış ve Ödeme › Cari Ayarları: ödeme yöntemlerinin en düşük
  * sipariş tutarı, vade uyarısı ve e-posta hatırlatması, bayiye kredi limiti
  * gösterimi ve çek / senet portföyü (varsayılan kapalı).
  */
@@ -30,7 +30,7 @@ class LedgerSettingsController extends Controller
     {
         $mins = PaymentRules::minAmounts();
 
-        return Inertia::render('panel/tools/definitions/ledger/index', [
+        return Inertia::render('panel/shop/sales/ledger/index', [
             'currency' => Money::baseCode(),
             'methods' => array_values(array_map(fn (PaymentGateway $g) => [
                 'key' => $g->key(),

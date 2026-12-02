@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * Havale / EFT için banka hesabı (Tanımlamalar → Banka Hesapları). Aktif hesaplar
+ * Havale / EFT için banka hesabı (Satış ve Ödeme › Banka Hesapları). Aktif hesaplar
  * ödeme sayfasında, sipariş ekranında ve sipariş e-postasında listelenir.
  */
 #[Fillable([

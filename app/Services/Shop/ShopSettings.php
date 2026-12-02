@@ -45,7 +45,7 @@ class ShopSettings
     public const BACKUP_KEYS = ['backup_mail_to', 'backup_mail_password'];
 
     /**
-     * Tanımlamalar › Banka Hesapları ekranının yönettiği anahtarlar.
+     * Satış ve Ödeme › Banka Hesapları ekranının yönettiği anahtarlar.
      */
     public const PAYMENT_KEYS = ['bank_transfer_enabled'];
 
@@ -65,7 +65,7 @@ class ShopSettings
     public const STOCK_KEYS = ['show_out_of_stock', 'low_stock_threshold', 'low_stock_notify', 'traceability_enabled', 'expiry_warning_days', 'stock_reservation_days'];
 
     /**
-     * Tanımlamalar › Satış Ayarları.
+     * Satış ve Ödeme › Satış Ayarları.
      */
     public const SALES_KEYS = ['price_display', 'dealer_price_display', 'quote_valid_days', 'return_days', 'order_notification_email', 'card_preview_enabled'];
 

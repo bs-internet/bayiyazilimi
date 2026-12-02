@@ -18,6 +18,7 @@ import {
 } from '@/components/ui/table';
 import { t } from '@/lib/i18n';
 import { edit, update } from '@/routes/panel/shop/ledger-settings';
+import { index as salesIndex } from '@/routes/panel/shop/sales';
 
 type Props = {
     currency: string;
@@ -336,5 +337,8 @@ export default function LedgerSettings({
 }
 
 LedgerSettings.layout = {
-    breadcrumbs: [{ title: t('Cari Ayarları'), href: edit() }],
+    breadcrumbs: [
+        { title: t('Satış ve Ödeme'), href: salesIndex() },
+        { title: t('Cari Ayarları'), href: edit() },
+    ],
 };

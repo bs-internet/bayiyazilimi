@@ -15,14 +15,14 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Tanımlamalar › Satış Ayarları: fiyat gösterimi, teklif geçerlilik ve iade süreleri,
+ * Satış ve Ödeme › Satış Ayarları: fiyat gösterimi, teklif geçerlilik ve iade süreleri,
  * kart ekranı önizlemesi (ShopSettings::SALES_KEYS).
  */
 class SalesSettingsController extends Controller
 {
     public function edit(): Response
     {
-        return Inertia::render('panel/tools/definitions/sales/index', [
+        return Inertia::render('panel/shop/sales/settings', [
             'settings' => array_intersect_key(ShopSettings::all(), array_flip(ShopSettings::SALES_KEYS)),
             // Ziyaretçi / müşteri fiyat gösterimi yalnız vitrinde anlamlı; yoksa alan gizli.
             'storefront' => Storefront::enabled(),

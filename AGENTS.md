@@ -315,7 +315,10 @@ madde 1 gereğidir; müşterinin markası bunun yerine geçmez.
   `yadahan/laravel-authentication-log` ile tutulur.
 - **Ortak model özellikleri** (`app/Concerns/`): `HasStatus`, `HasSortOrder`, `BelongsToAccount`,
   `HasMedia`, `LogsActivity`.
-- **Tanımlamalar** (`panel/tools/definitions`): ülke / il / ilçe, para birimi, dil, vergi.
+- **Satış ve Ödeme** (Ayarlar; `panel.shop.sales`, sayfalar `panel/shop/sales/*`, kartlar `panel.shop.sales.summaries`): Satış Ayarları,
+  Cari Ayarları, Banka Hesapları ve Vergi Oranları. Vergi ekranı çekirdeğin Tanımlamalar ekranıdır (`panel/tools/definitions/tax`);
+  menüde ve düzeninde Satış ve Ödeme altındadır.
+- **Tanımlamalar** (`panel/tools/definitions`): ülke / il / ilçe, para birimi, dil, birim, tedarikçi, sözleşme.
   Kayıtlar pasif oluşur, durum tablodan ayrı uç noktayla değişir. Varsayılan seçimler
   `DefinitionGuard` ile korunur (varsayılan pasif yapılamaz, alt kaydı olan silinemez); ihlal
   `DefinitionGuardException` ile uyarı toast'ı olarak döner.

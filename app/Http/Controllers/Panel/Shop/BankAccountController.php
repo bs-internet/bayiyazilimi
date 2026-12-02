@@ -20,13 +20,13 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Tanımlamalar → Banka Hesapları: havale / EFT için gösterilen hesaplar.
+ * Satış ve Ödeme › Banka Hesapları: havale / EFT için gösterilen hesaplar.
  */
 class BankAccountController extends Controller
 {
     public function index(): Response
     {
-        return Inertia::render('panel/tools/definitions/bank-accounts/index', [
+        return Inertia::render('panel/shop/sales/bank-accounts/index', [
             'accounts' => BankAccount::query()->ordered()->orderBy('bank_name')->get()->map(fn (BankAccount $a) => [
                 'id' => $a->id,
                 'bank_name' => $a->bank_name,

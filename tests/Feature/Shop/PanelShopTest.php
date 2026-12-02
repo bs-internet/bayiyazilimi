@@ -96,7 +96,7 @@ test('panel shop index screens render', function (string $route, string $compone
     ['panel.shop.contracts.index', 'panel/tools/definitions/contracts/index'],
     ['panel.shop.contracts.create', 'panel/tools/definitions/contracts/edit'],
     ['panel.shop.stock-settings.edit', 'panel/shop/stock/settings'],
-    ['panel.shop.sales-settings.edit', 'panel/tools/definitions/sales/index'],
+    ['panel.shop.sales-settings.edit', 'panel/shop/sales/settings'],
     ['panel.shop.import.index', 'panel/shop/import/index'],
 ]);
 

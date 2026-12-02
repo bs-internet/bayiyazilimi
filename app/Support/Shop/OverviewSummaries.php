@@ -10,6 +10,7 @@ use App\Models\BankAccount;
 use App\Models\Carrier;
 use App\Models\Currency;
 use App\Models\Product;
+use App\Models\Tax;
 use App\Models\Unit;
 use App\Services\Shop\ExchangeRateService;
 use App\Services\Shop\ShopSettings;
@@ -28,14 +29,30 @@ final class OverviewSummaries
      */
     public static function definitions(): array
     {
+        return [
+            'panel.shop.units.index' => [
+                'text' => OverviewController::counts(Unit::query()->count(), Unit::query()->active()->count(), __('birim')),
+            ],
+            'panel.shop.exchange-rates.index' => [
+                'text' => __(':count aktif · TCMB', ['count' => Currency::query()->where('status', 'active')->count()]).' '
+                    .(ExchangeRateService::rateTypes()[ShopSettings::get('tcmb_rate_type')] ?? '')
+                    .(ShopSettings::bool('tcmb_auto_update') ? __(', otomatik') : __(', elle')),
+            ],
+        ];
+    }
+
+    /**
+     * Satış ve Ödeme kartları.
+     *
+     * @return array<string, array{text: string, warning?: bool}>
+     */
+    public static function sales(): array
+    {
         $accounts = BankAccount::query()->count();
         $activeAccounts = BankAccount::query()->active()->count();
         $transfer = ShopSettings::bool('bank_transfer_enabled');
 
         return [
-            'panel.shop.units.index' => [
-                'text' => OverviewController::counts(Unit::query()->count(), Unit::query()->active()->count(), __('birim')),
-            ],
             'panel.shop.bank-accounts.index' => match (true) {
                 $transfer && $activeAccounts === 0 => ['text' => __('Aktif hesap yok; havale / EFT gösterilmiyor'), 'warning' => true],
                 default => ['text' => OverviewController::counts($accounts, $activeAccounts, __('hesap')).' · '.($transfer ? __('havale açık') : __('havale kapalı'))],
@@ -45,10 +62,8 @@ final class OverviewSummaries
                 'text' => (ShopSettings::get('dealer_price_display') === 'net' ? __('Bayi fiyatları KDV hariç') : __('Bayi fiyatları KDV dahil'))
                     .' · '.__('teklif :quote gün · iade :return gün', ['quote' => ShopSettings::int('quote_valid_days'), 'return' => ShopSettings::int('return_days')]),
             ],
-            'panel.shop.exchange-rates.index' => [
-                'text' => __(':count aktif · TCMB', ['count' => Currency::query()->where('status', 'active')->count()]).' '
-                    .(ExchangeRateService::rateTypes()[ShopSettings::get('tcmb_rate_type')] ?? '')
-                    .(ShopSettings::bool('tcmb_auto_update') ? __(', otomatik') : __(', elle')),
+            'panel.tools.definitions.taxes.index' => [
+                'text' => OverviewController::counts(Tax::query()->count(), Tax::query()->where('status', 'active')->count(), __('oran')),
             ],
         ];
     }

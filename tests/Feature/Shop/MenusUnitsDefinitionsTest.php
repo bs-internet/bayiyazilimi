@@ -94,6 +94,10 @@ test('system tools, shipping and definitions sit under settings and section link
                 && collect($settings['panel.tools']['items'])->pluck('key')->all() === ['panel.tools.activity', 'panel.tools.cache', 'panel.settings.extensions', 'panel.settings.api-tokens']
                 && $settings['panel.shop.shipping']['href'] === route('panel.shop.shipping.index')
                 && ! collect($definitions['items'])->pluck('key')->contains('panel.shop.carriers.index')
+                // Satış / cari / banka / vergi Tanımlamalar'dan Satış ve Ödeme'ye taşındı.
+                && $settings['panel.shop.sales']['collapsible'] === false
+                && collect($settings['panel.shop.sales']['items'])->pluck('key')->all() === ['panel.shop.sales.index', 'panel.shop.sales-settings.edit', 'panel.shop.ledger-settings.edit', 'panel.shop.bank-accounts.index', 'panel.tools.definitions.taxes.index']
+                && collect($definitions['items'])->pluck('key')->intersect(['panel.shop.sales-settings.edit', 'panel.shop.ledger-settings.edit', 'panel.shop.bank-accounts.index', 'panel.tools.definitions.taxes.index'])->isEmpty()
                 && $definitions['collapsible'] === false
                 && $definitions['href'] === route('panel.tools.definitions.index')
                 && $settings['panel.settings.general']['href'] === route('panel.settings.general.overview')
@@ -113,9 +117,14 @@ test('overview pages list section summaries and warn about missing setup', funct
     $this->withoutVite()->actingAs($admin)->get(route('panel.tools.definitions.index'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page->component('panel/tools/definitions/overview')
-            ->where('summaries', fn ($s) => $s['panel.shop.bank-accounts.index']['warning'] === true
-                && $s['panel.shop.units.index']['text'] !== ''
+            ->where('summaries', fn ($s) => $s['panel.shop.units.index']['text'] !== ''
                 && $s['panel.tools.definitions.languages.index']['text'] !== ''));
+
+    $this->actingAs($admin)->get(route('panel.shop.sales.index'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('panel/shop/sales/index')
+            ->where('summaries', fn ($s) => $s['panel.shop.bank-accounts.index']['warning'] === true
+                && $s['panel.tools.definitions.taxes.index']['text'] !== ''));
 
     $this->actingAs($admin)->get(route('panel.settings.general.overview'))
         ->assertOk()
