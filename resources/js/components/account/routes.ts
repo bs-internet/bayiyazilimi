@@ -23,7 +23,13 @@ const APP_ROUTES = {
     quoteList: appQuoteList,
 };
 
-export type AccountRoutes = typeof APP_ROUTES;
+/**
+ * İki alanın ortak sözleşmesi. Yalnız bayi paneline özgü rotalar (siparişi kartla
+ * ödeme: `orders.pay`) dışarıda kalır; onları kullanan bileşen doğrudan içe aktarır.
+ */
+export type AccountRoutes = Omit<typeof APP_ROUTES, 'orders'> & {
+    orders: Omit<typeof appOrders, 'pay'>;
+};
 
 const ROUTES: Partial<Record<AccountArea, AccountRoutes>> = {
     app: APP_ROUTES,
