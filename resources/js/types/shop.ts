@@ -1,4 +1,4 @@
-import type { CreditTermsValues } from './ledger';
+import type { CreditTermsValues, ShippingTermsValues } from './ledger';
 import type { Option } from './option';
 import type { Status } from './status';
 
@@ -238,6 +238,8 @@ export type MemberCustomerInfo = {
     warehouse?: { id: string; name: string } | null;
     /** Bayiye özel cari çalışma şekli (boş alanlar gruptan). */
     credit_terms?: CreditTermsValues;
+    /** Bayiye özel kargo kuralı (boş alanlar gruptan). */
+    shipping_terms?: ShippingTermsValues;
     /** Geçerli çalışma şekli özeti. */
     effective_terms?: {
         terms: string;

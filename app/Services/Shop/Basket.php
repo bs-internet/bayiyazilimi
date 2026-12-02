@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Shop;
 
+use App\Enums\Shop\ShippingPayer;
 use App\Exceptions\Shop\ShopException;
 use App\Models\Carrier;
 use App\Models\Currency;
@@ -16,6 +17,7 @@ use App\Support\Shop\Campaigns\CampaignDiscount;
 use App\Support\Shop\Campaigns\CampaignEngine;
 use App\Support\Shop\Campaigns\CampaignRegistry;
 use App\Support\Shop\Campaigns\CampaignResult;
+use App\Support\Shop\ShippingTerms;
 use Brick\Math\BigDecimal;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -316,6 +318,7 @@ class Basket
 
         // Ücretsiz kargonun değeri: kampanyasız, varsayılan firmayla kargo ücreti.
         $shippingEstimate = function () use ($lines, $currency, $context): BigDecimal {
+            // Kargo kuralı ücretsiz / alıcı ödemeliyse kampanya kargosunun değeri yoktur (quote 0 döner).
             $shipping = app(ShippingService::class);
 
             try {
@@ -329,12 +332,14 @@ class Basket
     }
 
     /**
-     * Tutarlar. Kargo, verilen (yoksa varsayılan) kargo firmasının desi tablosundan hesaplanır.
+     * Tutarlar. Kargo, verilen (yoksa varsayılan) kargo firmasının desi tablosundan hesaplanır;
+     * kargo kuralı (`$terms`, yoksa giriş yapan kullanıcınınki) ücretsiz ya da alıcı ödemeliyse 0'dır.
      *
-     * @return array{discount: BigDecimal, subtotal: BigDecimal, tax: BigDecimal, shipping: BigDecimal, total: BigDecimal, desi: BigDecimal, carrier: ?Carrier, currency: Currency, campaign: array{name: string, summary: string, shipping: ?string, others: int}|null, nudge: array{amount: BigDecimal, name: string, summary: string}|null}
+     * @return array{discount: BigDecimal, subtotal: BigDecimal, tax: BigDecimal, shipping: BigDecimal, shipping_payer: ShippingPayer, total: BigDecimal, desi: BigDecimal, carrier: ?Carrier, currency: Currency, campaign: array{name: string, summary: string, shipping: ?string, others: int}|null, nudge: array{amount: BigDecimal, name: string, summary: string}|null}
      */
-    public function totals(?Currency $currency = null, ?Carrier $carrier = null): array
+    public function totals(?Currency $currency = null, ?Carrier $carrier = null, ?ShippingTerms $terms = null): array
     {
+        $terms ??= ShippingTerms::forViewer();
         $currency ??= $this->currencies->current();
         $lines = $this->lines($currency);
         $shippingService = app(ShippingService::class);
@@ -342,7 +347,7 @@ class Basket
 
         $subtotal = Money::add(...$lines->pluck('line_net'));
         $tax = Money::add(...$lines->pluck('line_tax'));
-        $shipping = $shippingService->quote($lines, $carrier, Money::add($subtotal, $tax), $currency);
+        $shipping = $shippingService->quote($lines, $carrier, Money::add($subtotal, $tax), $currency, $terms);
 
         return [
             // Ara toplam kampanya indirimi düşülmüş tutardır; indirim ayrıca bilgi olarak verilir.
@@ -350,6 +355,7 @@ class Basket
             'subtotal' => $subtotal,
             'tax' => $tax,
             'shipping' => $shipping,
+            'shipping_payer' => $terms->payer,
             'total' => Money::add($subtotal, $tax, $shipping),
             'desi' => $shippingService->totalDesi($lines),
             'carrier' => $carrier,

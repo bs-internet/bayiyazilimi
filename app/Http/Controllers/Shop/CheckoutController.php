@@ -34,6 +34,7 @@ use App\Support\Payments\PaymentGateway;
 use App\Support\Payments\PaymentRegistry;
 use App\Support\Payments\ProvidesInstallments;
 use App\Support\RegionOptions;
+use App\Support\Shop\ShippingTerms;
 use Brick\Math\BigDecimal;
 use Brick\Math\BigNumber;
 use Illuminate\Auth\Events\Registered;
@@ -311,11 +312,12 @@ abstract class CheckoutController extends Controller
     public static function carrierOptions($lines, BigNumber|int|string $grossTotal, Currency $currency, ShippingService $shipping): array
     {
         $options = [];
+        $terms = ShippingTerms::forViewer();
 
         foreach ($shipping->activeCarriers() as $carrier) {
             /** @var Carrier $carrier */
             try {
-                $fee = $shipping->quote($lines, $carrier, $grossTotal, $currency);
+                $fee = $shipping->quote($lines, $carrier, $grossTotal, $currency, $terms);
             } catch (ShopException) {
                 continue;
             }
@@ -327,7 +329,7 @@ abstract class CheckoutController extends Controller
                 'delivery_days' => $carrier->delivery_days,
                 'is_default' => $carrier->is_default,
                 'shipping' => $fee,
-                'shipping_formatted' => $fee->isPositive() ? $currency->format($fee) : __('Ücretsiz'),
+                'shipping_formatted' => $terms->payer->display($fee, fn ($v) => $currency->format($v)),
                 'total' => Money::add($grossTotal, $fee),
                 'total_formatted' => $currency->format(Money::add($grossTotal, $fee)),
             ];

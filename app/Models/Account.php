@@ -44,6 +44,8 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
     'over_limit_action',
     'overdue_action',
     'allowed_payment_methods',
+    'shipping_payer',
+    'free_shipping_threshold',
 ])]
 class Account extends Model
 {
@@ -58,6 +60,7 @@ class Account extends Model
             'credit_limit' => Decimal::class.':2',
             'payment_term_days' => 'integer',
             'allowed_payment_methods' => 'array',
+            'free_shipping_threshold' => Decimal::class.':2',
         ];
     }
 

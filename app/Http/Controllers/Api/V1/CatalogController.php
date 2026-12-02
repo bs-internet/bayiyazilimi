@@ -124,6 +124,8 @@ class CatalogController extends Controller
             'payment_terms' => $g->payment_terms,
             'credit_limit' => $g->credit_limit === null ? null : (string) $g->credit_limit,
             'payment_term_days' => $g->payment_term_days,
+            'shipping_payer' => $g->shipping_payer,
+            'free_shipping_threshold' => $g->free_shipping_threshold === null ? null : (string) $g->free_shipping_threshold,
         ])->values()]);
     }
 

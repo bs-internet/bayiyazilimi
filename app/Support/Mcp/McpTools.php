@@ -338,6 +338,8 @@ final class McpTools
             'payment_terms' => $string('prepaid (peşin) ya da credit (vadeli)', ['enum' => ['prepaid', 'credit']]),
             'credit_limit' => $number('Kredi limiti (ana para birimi)'),
             'payment_term_days' => $integer('Vade (gün)'),
+            'shipping_payer' => $string('Kargo: buyer (siparişe eklenir), seller (ücretsiz, biz öderiz), receiver (alıcı ödemeli). Boş = bayi grubundan', ['enum' => ['buyer', 'seller', 'receiver']]),
+            'free_shipping_threshold' => $number('Bayiye özel ücretsiz kargo eşiği (ana para birimi, KDV dahil; 0 = eşik yok, boş = gruptan)'),
         ];
     }
 

@@ -7,6 +7,7 @@ namespace App\Http\Resources\Api\V1;
 use App\Models\Account;
 use App\Support\Ledger\CreditTerms;
 use App\Support\Money;
+use App\Support\Shop\ShippingTerms;
 use Brick\Math\BigDecimal;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -51,6 +52,7 @@ class AccountResource extends JsonResource
         /** @var Account $account */
         $account = $this->resource;
         $terms = CreditTerms::for($account);
+        $shipping = ShippingTerms::for($account);
 
         $credit = [
             'payment_terms' => $terms->terms->value,
@@ -91,6 +93,13 @@ class AccountResource extends JsonResource
             'currency' => Money::baseCode(),
             'balance' => (string) Money::round($this->balance ?? 0),
             'credit' => $credit,
+            // Geçerli kargo kuralı (bayi → grup → genel) ve hesaba özel değerler (null = gruptan).
+            'shipping' => [
+                'payer' => $shipping->payer->value,
+                'free_shipping_threshold' => (string) $shipping->threshold,
+                'account_payer' => $account->shipping_payer,
+                'account_free_shipping_threshold' => $account->free_shipping_threshold === null ? null : Money::str($account->free_shipping_threshold),
+            ],
             'created_at' => $account->created_at?->toIso8601String(),
             'updated_at' => $account->updated_at?->toIso8601String(),
         ];

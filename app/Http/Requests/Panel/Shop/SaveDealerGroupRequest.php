@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Requests\Panel\Shop;
 
 use App\Support\Ledger\CreditTerms;
+use App\Support\Shop\ShippingTerms;
 use Illuminate\Foundation\Http\FormRequest;
 
 class SaveDealerGroupRequest extends FormRequest
@@ -21,6 +22,7 @@ class SaveDealerGroupRequest extends FormRequest
         }
 
         $terms = CreditTerms::normalize($this->all());
+        $this->merge(ShippingTerms::normalize($this->all()));
 
         // Grup her zaman bir çalışma şekline sahiptir; gönderilmeyen alan varsayılanı alır.
         $this->merge([
@@ -42,6 +44,7 @@ class SaveDealerGroupRequest extends FormRequest
             'discount_rate' => ['required', 'numeric', 'min:0', 'max:100'],
             'description' => ['nullable', 'string', 'max:1000'],
             ...CreditTerms::rules(override: false),
+            ...ShippingTerms::rules(),
         ];
     }
 
@@ -55,6 +58,7 @@ class SaveDealerGroupRequest extends FormRequest
             'discount_rate' => __('indirim oranı'),
             'description' => __('açıklama'),
             ...CreditTerms::attributes(),
+            ...ShippingTerms::attributes(),
         ];
     }
 }

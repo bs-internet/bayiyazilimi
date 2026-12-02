@@ -9,6 +9,7 @@ use App\Enums\Shop\OrderStatus;
 use App\Enums\Shop\PaymentNotificationStatus;
 use App\Enums\Shop\PaymentStatus;
 use App\Enums\Shop\RefundStatus;
+use App\Enums\Shop\ShippingPayer;
 use App\Enums\Shop\TransactionType;
 use App\Events\Shop\OrderInvoicedEvent;
 use App\Events\Shop\OrderPaidEvent;
@@ -40,6 +41,7 @@ use App\Support\Payments\PaymentMethods;
 use App\Support\Payments\PaymentRegistry;
 use App\Support\Shop\Campaigns\CampaignUsages;
 use App\Support\Shop\CheckoutGuard;
+use App\Support\Shop\ShippingTerms;
 use Brick\Math\BigDecimal;
 use Brick\Math\BigNumber;
 use Carbon\CarbonImmutable;
@@ -164,7 +166,8 @@ class OrderService
             $data['payment_method'] ?? null,
             $data['shipping']['city'] ?? $data['billing']['city'] ?? null,
         );
-        $totals = $cart->totals($currency, $carrier);
+        // Kargo kuralı siparişi verenin hesabından (bayi → grup → genel; vitrin müşterisi kuralı).
+        $totals = $cart->totals($currency, $carrier, ShippingTerms::forUser($user));
         $campaignResult = $cart->campaign();
         $campaignContext = $cart->campaignContext();
         $campaign = $campaignResult?->campaign;
@@ -184,6 +187,7 @@ class OrderService
                 'discount_total' => $totals['discount'],
                 'tax_total' => $totals['tax'],
                 'shipping_total' => $totals['shipping'],
+                'shipping_payer' => $totals['shipping_payer'],
                 'grand_total' => $totals['total'],
             ])->save();
 
@@ -269,6 +273,8 @@ class OrderService
                 'subtotal' => $quote->subtotal,
                 'tax_total' => $quote->tax_total,
                 'shipping_total' => $quote->shipping_total,
+                // Teklifin kargosunu yönetici yazar; alıcı ödemeli bayide sipariş de alıcı ödemeli işaretlenir.
+                'shipping_payer' => ShippingTerms::forUser($user)->payer === ShippingPayer::Receiver ? ShippingPayer::Receiver : ShippingPayer::Buyer,
                 'grand_total' => $quote->grand_total,
             ])->save();
 

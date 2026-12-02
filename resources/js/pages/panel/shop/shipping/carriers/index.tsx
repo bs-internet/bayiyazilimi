@@ -32,13 +32,13 @@ import {
 import { isPositive } from '@/lib/decimal';
 import { formatMoney } from '@/lib/format';
 import { t } from '@/lib/i18n';
-import { dashboard } from '@/routes/panel';
 import {
     edit,
     index,
     status as statusRoute,
     store,
 } from '@/routes/panel/shop/carriers';
+import { index as shippingIndex } from '@/routes/panel/shop/shipping';
 import type { ShopCarrier } from '@/types';
 
 type Props = {
@@ -307,7 +307,7 @@ export default function CarrierIndex({ carriers }: Props) {
 
 CarrierIndex.layout = {
     breadcrumbs: [
-        { title: t('Panel'), href: dashboard() },
+        { title: t('Kargo Yönetimi'), href: shippingIndex() },
         { title: t('Kargo Firmaları'), href: index() },
     ],
 };

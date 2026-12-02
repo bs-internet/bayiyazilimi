@@ -3,6 +3,7 @@ import { Handshake, RefreshCw, X } from 'lucide-react';
 import { CreditTermsFields } from '@/components/ledger/credit-terms-fields';
 import type { MemberDetail } from '@/components/panel/members/types';
 import { DealerFields } from '@/components/shop/dealer-fields';
+import { ShippingTermsFields } from '@/components/shop/shipping-terms-fields';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -24,6 +25,7 @@ export function DealerDialog({
     dealerGroups,
     warehouses,
     termOptions,
+    shippingOptions,
     customersEnabled,
     open,
     onOpenChange,
@@ -32,6 +34,7 @@ export function DealerDialog({
     dealerGroups: Option<string>[];
     warehouses: Option<string>[];
     termOptions: CreditTermOptions;
+    shippingOptions: Option<string>[];
     /** Müşteri hesapları var mı (vitrin)? Yoksa "Müşteriye çevir" gösterilmez. */
     customersEnabled: boolean;
     open: boolean;
@@ -58,7 +61,7 @@ export function DealerDialog({
                 </DialogHeader>
 
                 <Form
-                    key={`${user.customer_type}-${user.dealer_group?.id}-${user.discount_rate}-${user.warehouse?.id}`}
+                    key={`${user.customer_type}-${user.dealer_group?.id}-${user.discount_rate}-${user.warehouse?.id}-${JSON.stringify(user.shipping_terms)}`}
                     {...customerType.form(user.id)}
                     options={{ preserveScroll: true }}
                     onSuccess={() => onOpenChange(false)}
@@ -82,6 +85,13 @@ export function DealerDialog({
                             <CreditTermsFields
                                 values={user.credit_terms}
                                 options={termOptions}
+                                override
+                                errors={errors}
+                            />
+
+                            <ShippingTermsFields
+                                values={user.shipping_terms}
+                                options={shippingOptions}
                                 override
                                 errors={errors}
                             />

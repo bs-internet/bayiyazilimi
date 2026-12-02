@@ -30,19 +30,10 @@ final class OverviewSummaries
         $accounts = BankAccount::query()->count();
         $activeAccounts = BankAccount::query()->active()->count();
         $transfer = ShopSettings::bool('bank_transfer_enabled');
-        $fee = Money::round(ShopSettings::get('shipping_fee'));
-        $threshold = Money::round(ShopSettings::get('free_shipping_threshold'));
 
         return [
             'panel.shop.units.index' => [
                 'text' => OverviewController::counts(Unit::query()->count(), Unit::query()->active()->count(), __('birim')),
-            ],
-            'panel.shop.carriers.index' => [
-                'text' => OverviewController::counts(Carrier::query()->count(), Carrier::query()->where('status', 'active')->count(), __('firma')),
-            ],
-            'panel.shop.shipping-settings.edit' => [
-                'text' => ($threshold->isPositive() ? __('Ücretsiz kargo :amount üzeri', ['amount' => self::money($threshold)]) : __('Ücretsiz kargo eşiği yok'))
-                    .' · '.($fee->isPositive() ? __('sabit ücret :amount', ['amount' => self::money($fee)]) : __('sabit ücret yok')),
             ],
             'panel.shop.bank-accounts.index' => match (true) {
                 $transfer && $activeAccounts === 0 => ['text' => __('Aktif hesap yok; havale / EFT gösterilmiyor'), 'warning' => true],
@@ -58,6 +49,31 @@ final class OverviewSummaries
                     .(ExchangeRateService::rateTypes()[ShopSettings::get('tcmb_rate_type')] ?? '')
                     .(ShopSettings::bool('tcmb_auto_update') ? __(', otomatik') : __(', elle')),
             ],
+        ];
+    }
+
+    /**
+     * Kargo Yönetimi kartları.
+     *
+     * @return array<string, array{text: string, warning?: bool}>
+     */
+    public static function shipping(): array
+    {
+        $general = ShippingTerms::general();
+        $fee = Money::round(ShopSettings::get('shipping_fee'));
+        $active = Carrier::query()->where('status', 'active')->count();
+
+        $rule = $general->payer->charges()
+            ? ($general->threshold->isPositive() ? __('Ücretsiz kargo :amount üzeri', ['amount' => self::money($general->threshold)]) : __('Ücretsiz kargo eşiği yok'))
+            : $general->payer->label();
+
+        return [
+            'panel.shop.shipping-settings.edit' => [
+                'text' => $rule.($general->payer->charges() && $active === 0 ? ' · '.($fee->isPositive() ? __('sabit ücret :amount', ['amount' => self::money($fee)]) : __('sabit ücret yok')) : ''),
+            ],
+            'panel.shop.carriers.index' => $general->payer->charges() && $active === 0 && ! $fee->isPositive()
+                ? ['text' => __('Aktif firma yok; kargo ücreti alınmıyor'), 'warning' => true]
+                : ['text' => OverviewController::counts(Carrier::query()->count(), $active, __('firma'))],
         ];
     }
 

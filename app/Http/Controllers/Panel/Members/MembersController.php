@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Panel\Members;
 use App\Enums\BillingType;
 use App\Enums\Shop\CollectionType;
 use App\Enums\Shop\CustomerType;
+use App\Enums\Shop\ShippingPayer;
 use App\Enums\UserStatus;
 use App\Enums\UserType;
 use App\Http\Controllers\Controller;
@@ -86,6 +87,7 @@ class MembersController extends Controller
             'ledger' => $canLedger ? $ledger->forAccount($account, $request->query('ledger_from'), $request->query('ledger_to'), admin: true) : null,
             'collectionTypes' => $canLedger ? CollectionType::options() : [],
             'termOptions' => CreditTerms::options(),
+            'shippingOptions' => ShippingPayer::options(),
             'customersEnabled' => CustomerType::customersEnabled(),
             'user' => MemberResource::make($user->load('account.dealerGroup', 'account.warehouse', 'account.address.country', 'account.address.city', 'account.address.district')),
             'overview' => $service->overview($user),

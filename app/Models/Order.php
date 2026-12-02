@@ -8,9 +8,11 @@ use App\Casts\Decimal;
 use App\Concerns\BelongsToAccount;
 use App\Enums\Shop\OrderStatus;
 use App\Enums\Shop\PaymentStatus;
+use App\Enums\Shop\ShippingPayer;
 use App\Support\Payments\PaymentMethods;
 use App\Support\Payments\PaymentStart;
 use Brick\Math\BigDecimal;
+use Brick\Math\BigNumber;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -58,6 +60,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'subtotal',
     'tax_total',
     'shipping_total',
+    'shipping_payer',
     'discount_total',
     'payment_adjustment',
     'payment_adjustment_label',
@@ -100,6 +103,7 @@ class Order extends Model
             'subtotal' => Decimal::class.':2',
             'tax_total' => Decimal::class.':2',
             'shipping_total' => Decimal::class.':2',
+            'shipping_payer' => ShippingPayer::class,
             'total_desi' => Decimal::class.':2',
             'discount_total' => Decimal::class.':2',
             'grand_total' => Decimal::class.':2',
@@ -154,6 +158,16 @@ class Order extends Model
     public function carrier(): BelongsTo
     {
         return $this->belongsTo(Carrier::class);
+    }
+
+    /**
+     * Kargo satırı: "Alıcı ödemeli", "Ücretsiz" ya da biçimlenmiş tutar.
+     *
+     * @param  \Closure(BigNumber): string  $format
+     */
+    public function shippingText(\Closure $format): string
+    {
+        return ($this->shipping_payer ?? ShippingPayer::Buyer)->display($this->shipping_total, $format);
     }
 
     public function currency(): ?Currency

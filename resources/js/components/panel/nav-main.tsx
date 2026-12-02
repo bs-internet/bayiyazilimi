@@ -59,8 +59,14 @@ export function NavMain({
             items: item.items?.filter((child) => child.sidebar !== false),
         }));
 
+    // Alt öğe kendi bölümü olabilir (Sistem Araçları › Eklentiler › Temalar):
+    // bölümün iç sayfalarındayken de etkin görünür.
     const isItemActive = (item: NavItem): boolean => {
-        return item.isActive === true || isCurrentUrl(item.href);
+        return (
+            item.isActive === true ||
+            isCurrentUrl(item.href) ||
+            (item.items ?? []).some((child) => isItemActive(child))
+        );
     };
 
     return (

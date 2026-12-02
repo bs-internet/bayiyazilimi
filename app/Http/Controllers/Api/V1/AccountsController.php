@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Enums\BillingType;
 use App\Enums\Shop\CustomerType;
 use App\Enums\Shop\PaymentTerms;
+use App\Enums\Shop\ShippingPayer;
 use App\Http\Controllers\Api\V1\Concerns\ListsForSync;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\StoreAccountTransactionRequest;
@@ -119,6 +120,9 @@ class AccountsController extends Controller
             'payment_terms' => ['sometimes', 'nullable', Rule::enum(PaymentTerms::class)],
             'credit_limit' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:9999999999'],
             'payment_term_days' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:365'],
+            // Kargo kuralı (boş = bayi grubundan / genel kuraldan).
+            'shipping_payer' => ['sometimes', 'nullable', Rule::enum(ShippingPayer::class)],
+            'free_shipping_threshold' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:999999999'],
         ], [], ['code' => __('cari kodu'), 'title' => __('ünvan')]);
     }
 

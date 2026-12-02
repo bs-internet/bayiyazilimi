@@ -17,6 +17,7 @@ import PanelCampaignsLayout from '@/layouts/panel/shop/campaigns/layout';
 import PanelShopLayout from '@/layouts/panel/shop/layout';
 import PanelPaymentsLayout from '@/layouts/panel/shop/payments/layout';
 import PanelReportsLayout from '@/layouts/panel/shop/reports/layout';
+import PanelShippingLayout from '@/layouts/panel/shop/shipping/layout';
 import PanelActivityLayout from '@/layouts/panel/tools/activity/layout';
 import PanelCacheLayout from '@/layouts/panel/tools/cache/layout';
 import PanelDefinitionsLayout from '@/layouts/panel/tools/definitions/layout';
@@ -117,6 +118,8 @@ export const layout = (name: string) => {
             return [PanelLayout, PanelCampaignsLayout];
         case name.startsWith('panel/shop/reports/'):
             return [PanelLayout, PanelReportsLayout];
+        case name.startsWith('panel/shop/shipping/'):
+            return [PanelLayout, PanelShippingLayout];
         // Cari Durum (ledger/index) Müşteriler altında; gerisi Ödemeler bölümü.
         case name.startsWith('panel/shop/ledger/') &&
             name !== 'panel/shop/ledger/index':

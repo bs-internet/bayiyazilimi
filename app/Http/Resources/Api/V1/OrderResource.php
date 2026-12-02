@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Resources\Api\V1;
 
+use App\Enums\Shop\ShippingPayer;
 use App\Models\Order;
 use App\Models\OrderItem;
 use Illuminate\Http\Request;
@@ -61,6 +62,8 @@ class OrderResource extends JsonResource
                 'subtotal' => $money($order->subtotal),
                 'discount_total' => $money($order->discount_total),
                 'shipping_total' => $money($order->shipping_total),
+                // buyer = siparişe eklendi, seller = ücretsiz (satıcı öder), receiver = alıcı ödemeli (teslimatta).
+                'shipping_payer' => ($order->shipping_payer ?? ShippingPayer::Buyer)->value,
                 'payment_adjustment' => $money($order->payment_adjustment),
                 'tax_total' => $money($order->tax_total),
                 'grand_total' => $money($order->grand_total),

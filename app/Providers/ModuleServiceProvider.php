@@ -74,7 +74,18 @@ final class ModuleServiceProvider extends ServiceProvider
             ],
         ]);
 
+        // Sistem Araçları: etkinlik kayıtları, ön bellek, eklentiler ve API açılır menüde
+        // (Ayarlar menüsü kısa kalsın). Alt öğeler `child()` ile eklenir; eklentiler de
+        // `child('panel', 'panel.tools', …)` ile buraya araç ekleyebilir.
         $menu->add('panel', 'settings', [
+            'key' => 'panel.tools',
+            'title' => __('Sistem Araçları'),
+            'href' => '#',
+            'icon' => 'wrench',
+            'order' => 90,
+        ]);
+
+        $menu->child('panel', 'panel.tools', [
             'key' => 'panel.tools.activity',
             'title' => __('Etkinlik Kayıtları'),
             'href' => route('panel.tools.activity'),
@@ -83,7 +94,7 @@ final class ModuleServiceProvider extends ServiceProvider
             'order' => 40,
         ]);
 
-        $menu->add('panel', 'settings', [
+        $menu->child('panel', 'panel.tools', [
             'key' => 'panel.tools.cache',
             'title' => __('Ön Bellek Yönetimi'),
             'href' => route('panel.tools.cache'),
@@ -180,7 +191,7 @@ final class ModuleServiceProvider extends ServiceProvider
 
         // Eklentiler bölümü: kurulu eklentiler (aç / kapat, tüm eklentiler listesi);
         // temalar aynı bölümün iç menüsüne eklenir.
-        $menu->add('panel', 'settings', [
+        $menu->child('panel', 'panel.tools', [
             'key' => 'panel.settings.extensions',
             'title' => __('Eklentiler'),
             'href' => route('panel.settings.extensions.index'),
@@ -211,7 +222,7 @@ final class ModuleServiceProvider extends ServiceProvider
         ]);
 
         // API Anahtarları: REST API (/api/v1) anahtarları; ERP / muhasebe entegrasyonları.
-        $menu->add('panel', 'settings', [
+        $menu->child('panel', 'panel.tools', [
             'key' => 'panel.settings.api-tokens',
             'title' => __('API Anahtarları'),
             'href' => route('panel.settings.api-tokens.index'),

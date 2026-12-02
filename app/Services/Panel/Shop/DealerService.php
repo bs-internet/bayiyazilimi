@@ -86,8 +86,8 @@ class DealerService
                 'discount_rate' => $type === CustomerType::Dealer && $rate !== null && $rate !== '' ? Money::round((string) $rate) : null,
             ])->save();
 
-            // Bayiye özel cari çalışma şekli (boş = gruptan); müşteriye çevrilince temizlenir.
-            $terms = ['payment_terms', 'credit_limit', 'payment_term_days', 'over_limit_action', 'overdue_action', 'allowed_payment_methods'];
+            // Bayiye özel cari çalışma şekli ve kargo kuralı (boş = gruptan); müşteriye çevrilince temizlenir.
+            $terms = ['payment_terms', 'credit_limit', 'payment_term_days', 'over_limit_action', 'overdue_action', 'allowed_payment_methods', 'shipping_payer', 'free_shipping_threshold'];
             $account->forceFill(array_combine($terms, array_map(
                 fn (string $key) => $type === CustomerType::Dealer && array_key_exists($key, $data) ? $data[$key] : ($type === CustomerType::Dealer ? $account->getAttribute($key) : null),
                 $terms,

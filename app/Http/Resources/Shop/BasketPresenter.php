@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Resources\Shop;
 
+use App\Enums\Shop\ShippingPayer;
 use App\Models\Carrier;
 use App\Models\Currency;
 use App\Support\Money;
@@ -56,7 +57,7 @@ final class BasketPresenter
     }
 
     /**
-     * @param  array{discount?: BigDecimal, subtotal: BigDecimal, tax: BigDecimal, shipping: BigDecimal, total: BigDecimal, desi?: BigDecimal, carrier?: ?Carrier, campaign?: array<string, mixed>|null, nudge?: array{amount: BigDecimal, name: string, summary: string}|null}  $totals
+     * @param  array{discount?: BigDecimal, subtotal: BigDecimal, tax: BigDecimal, shipping: BigDecimal, shipping_payer?: ShippingPayer, total: BigDecimal, desi?: BigDecimal, carrier?: ?Carrier, campaign?: array<string, mixed>|null, nudge?: array{amount: BigDecimal, name: string, summary: string}|null}  $totals
      * @return array<string, mixed>
      */
     public static function totals(array $totals, Currency $currency): array
@@ -71,7 +72,8 @@ final class BasketPresenter
             'tax' => $totals['tax'],
             'tax_formatted' => $currency->format($totals['tax']),
             'shipping' => $totals['shipping'],
-            'shipping_formatted' => $totals['shipping']->isPositive() ? $currency->format($totals['shipping']) : __('Ücretsiz'),
+            'shipping_formatted' => ($totals['shipping_payer'] ?? ShippingPayer::Buyer)->display($totals['shipping'], fn ($v) => $currency->format($v)),
+            'shipping_payer' => ($totals['shipping_payer'] ?? ShippingPayer::Buyer)->value,
             'total' => $totals['total'],
             'total_formatted' => $currency->format($totals['total']),
             'desi' => $totals['desi'] ?? null,

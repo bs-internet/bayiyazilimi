@@ -13,7 +13,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Bayi grubu: gruptaki bayilere uygulanan tek indirim yüzdesi ve varsayılan
- * cari çalışma şekli (peşin / vadeli, limit, vade; bayi bazında değiştirilebilir).
+ * cari çalışma şekli (peşin / vadeli, limit, vade; bayi bazında değiştirilebilir) ve
+ * kargo kuralı (boş = genel kural; ShippingTerms).
  *
  * @property BigDecimal $discount_rate
  * @property ?BigDecimal $credit_limit
@@ -28,6 +29,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'over_limit_action',
     'overdue_action',
     'allowed_payment_methods',
+    'shipping_payer',
+    'free_shipping_threshold',
 ])]
 class DealerGroup extends Model
 {
@@ -40,6 +43,7 @@ class DealerGroup extends Model
             'credit_limit' => Decimal::class.':2',
             'payment_term_days' => 'integer',
             'allowed_payment_methods' => 'array',
+            'free_shipping_threshold' => Decimal::class.':2',
         ];
     }
 

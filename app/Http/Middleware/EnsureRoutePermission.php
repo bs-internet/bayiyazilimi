@@ -31,6 +31,7 @@ class EnsureRoutePermission
         // Bölüm giriş sayfaları: kartlar menüden, yetkiye göre süzülmüş gelir.
         'panel.tools.definitions.index',
         'panel.settings.general.overview',
+        'panel.shop.shipping.index',
     ];
 
     /**

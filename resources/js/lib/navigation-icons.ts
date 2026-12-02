@@ -44,6 +44,7 @@ import {
     Users,
     Warehouse,
     Webhook,
+    Wrench,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
@@ -72,6 +73,7 @@ export const navigationIcons: Record<string, LucideIcon> = {
     images: Images,
     keyRound: KeyRound,
     webhook: Webhook,
+    wrench: Wrench,
     landmark: Landmark,
     wallet: Wallet,
     languages: Languages,

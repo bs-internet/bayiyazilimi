@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Panel\Shop;
 
 use App\Enums\Shop\PaymentTerms;
+use App\Enums\Shop\ShippingPayer;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Panel\Shop\SaveDealerGroupRequest;
 use App\Models\DealerGroup;
 use App\Services\Panel\Shop\DealerService;
 use App\Support\Ledger\CreditTerms;
 use App\Support\Money;
+use App\Support\Shop\ShippingTerms;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -31,9 +33,12 @@ class DealerGroupController extends Controller
                 'dealers_count' => $g->accounts_count,
                 'created_at' => $g->created_at,
                 'terms' => CreditTerms::raw($g),
+                'shipping' => ShippingTerms::raw($g),
+                'shipping_summary' => ShippingTerms::summary($g),
                 'terms_label' => (PaymentTerms::tryFrom((string) $g->payment_terms) ?? PaymentTerms::Prepaid)->label(),
             ])->all(),
             'termOptions' => CreditTerms::options(),
+            'shippingOptions' => ShippingPayer::options(),
         ]);
     }
 

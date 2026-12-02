@@ -50,9 +50,9 @@ class ShopSettings
     public const PAYMENT_KEYS = ['bank_transfer_enabled'];
 
     /**
-     * Tanımlamalar › Kargo Ayarları ekranının yönettiği anahtarlar.
+     * Kargo Yönetimi › Kargo Ayarları ekranının yönettiği anahtarlar.
      */
-    public const SHIPPING_KEYS = ['shipping_fee', 'free_shipping_threshold', 'default_product_desi'];
+    public const SHIPPING_KEYS = ['shipping_payer', 'shipping_fee', 'free_shipping_threshold', 'default_product_desi', 'retail_shipping_payer', 'retail_free_shipping_threshold'];
 
     /**
      * Tanımlamalar › Para Birimleri › TCMB ayarları kartının yönettiği anahtarlar.
@@ -95,9 +95,15 @@ class ShopSettings
         'etbis_url' => '',
 
         // Kargo (desi fiyatları Kargo Firmaları ekranından; sabit ücret yalnızca aktif firma yoksa kullanılır)
+        // Kargoyu kim öder (ShippingPayer): buyer = siparişe eklenir, seller = ücretsiz, receiver = alıcı ödemeli.
+        // Bayi grubu ve bayi kendi kuralını taşıyabilir (ShippingTerms).
+        'shipping_payer' => 'buyer',
         'shipping_fee' => '0',
         'free_shipping_threshold' => '0',
         'default_product_desi' => '1',
+        // Vitrin açıkken ziyaretçi / mağaza müşterisi için ayrı kural; boş = genel kural.
+        'retail_shipping_payer' => '',
+        'retail_free_shipping_threshold' => '',
 
         // Ödeme
         'bank_transfer_enabled' => '1',

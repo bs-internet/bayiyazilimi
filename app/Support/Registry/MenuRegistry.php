@@ -269,6 +269,11 @@ final class MenuRegistry
             return null;
         }
 
+        // Kendi sayfası olmayan grup (href '#', ör. Sistem Araçları) alt öğesi kalmayınca gizlenir.
+        if (($item['href'] ?? '#') === '#' && ($item['items'] ?? []) !== [] && count($children) === 0) {
+            return null;
+        }
+
         return [
             'key' => $item['key'],
             'title' => $item['title'],

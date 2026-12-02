@@ -26,6 +26,7 @@ use App\Http\Controllers\Panel\Shop\QuoteController;
 use App\Http\Controllers\Panel\Shop\ReportController;
 use App\Http\Controllers\Panel\Shop\ReturnController;
 use App\Http\Controllers\Panel\Shop\SalesSettingsController;
+use App\Http\Controllers\Panel\Shop\ShippingOverviewController;
 use App\Http\Controllers\Panel\Shop\ShippingSettingsController;
 use App\Http\Controllers\Panel\Shop\SiteAccessController;
 use App\Http\Controllers\Panel\Shop\StockController;
@@ -298,6 +299,9 @@ Route::prefix('shop')->name('shop.')->group(function () {
         Route::post('/etbis', 'uploadEtbis')->name('etbis.upload');
         Route::delete('/etbis', 'destroyEtbis')->name('etbis.destroy');
     });
+
+    // Kargo Yönetimi giriş sayfası (bölüm kartları ve özel kargo kuralları).
+    Route::get('shipping', [ShippingOverviewController::class, 'index'])->name('shipping.index');
 
     Route::controller(ShippingSettingsController::class)->prefix('shipping-settings')->name('shipping-settings.')->group(function () {
         Route::get('/', 'edit')->name('edit');

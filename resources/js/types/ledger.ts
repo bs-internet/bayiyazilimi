@@ -101,3 +101,9 @@ export type LedgerData = {
     /** Ekstre e-posta adresleri (yalnız panel). */
     recipients?: string[] | null;
 };
+
+/** Kargo kuralı alanları (bayi grubu / bayi; boş = genel kural / gruptan). */
+export type ShippingTermsValues = {
+    shipping_payer: string | null;
+    free_shipping_threshold: string | null;
+};

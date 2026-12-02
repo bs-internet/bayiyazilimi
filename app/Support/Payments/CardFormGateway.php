@@ -131,7 +131,7 @@ abstract class CardFormGateway extends HostedCardGateway
                 'tax' => Money::str($order->tax_total),
                 'tax_formatted' => $currency->format($order->tax_total),
                 'shipping' => Money::str($order->shipping_total),
-                'shipping_formatted' => Money::decimal($order->shipping_total)->isPositive() ? $currency->format($order->shipping_total) : __('Ücretsiz'),
+                'shipping_formatted' => $order->shippingText(fn ($v) => $currency->format($v)),
                 'total' => Money::str($beforeAdjustment),
                 'total_formatted' => $currency->format($beforeAdjustment),
                 'desi' => null,

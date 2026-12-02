@@ -7,6 +7,6 @@
 @endforeach
 | **{{ __('Ara Toplam (KDV hariç)') }}** | | {{ $currency?->format($order->subtotal) }} |
 | **{{ __('KDV') }}** | | {{ $currency?->format($order->tax_total) }} |
-| **{{ __('Kargo') }}** | | {{ $order->shipping_total->isPositive() ? $currency?->format($order->shipping_total) : __('Ücretsiz') }} |
+| **{{ __('Kargo') }}** | | {{ $order->shippingText(fn ($v) => $currency?->format($v) ?? \App\Support\Money::number($v)) }} |
 | **{{ __('Genel Toplam') }}** | | **{{ $currency?->format($order->grand_total) }}** |
 </x-mail::table>

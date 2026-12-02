@@ -6,6 +6,7 @@ namespace App\Http\Requests\Panel\Shop;
 
 use App\Enums\Shop\CustomerType;
 use App\Support\Ledger\CreditTerms;
+use App\Support\Shop\ShippingTerms;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -23,6 +24,7 @@ class UpdateCustomerTypeRequest extends FormRequest
         }
 
         $this->merge(CreditTerms::normalize($this->all()));
+        $this->merge(ShippingTerms::normalize($this->all()));
     }
 
     /**
@@ -36,6 +38,7 @@ class UpdateCustomerTypeRequest extends FormRequest
             'discount_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'warehouse_id' => ['nullable', 'uuid', Rule::exists('warehouses', 'id')],
             ...CreditTerms::rules(override: true),
+            ...ShippingTerms::rules(),
         ];
     }
 
@@ -50,6 +53,7 @@ class UpdateCustomerTypeRequest extends FormRequest
             'discount_rate' => __('bayiye özel indirim'),
             'warehouse_id' => __('bölge deposu'),
             ...CreditTerms::attributes(),
+            ...ShippingTerms::attributes(),
         ];
     }
 }

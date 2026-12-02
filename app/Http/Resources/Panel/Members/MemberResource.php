@@ -7,6 +7,7 @@ namespace App\Http\Resources\Panel\Members;
 use App\Models\User;
 use App\Support\Ledger\CreditTerms;
 use App\Support\Money;
+use App\Support\Shop\ShippingTerms;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -47,6 +48,7 @@ class MemberResource extends JsonResource
                 : null),
             // Cari çalışma şekli: bayiye özel ham değerler (boş = gruptan) ve geçerli olanın özeti.
             'credit_terms' => $this->whenLoaded('account', fn () => CreditTerms::raw($this->account)),
+            'shipping_terms' => $this->whenLoaded('account', fn () => ShippingTerms::raw($this->account)),
             'effective_terms' => $this->whenLoaded('account', fn () => $this->account ? (function (CreditTerms $t) {
                 return [
                     'terms' => $t->terms->value,

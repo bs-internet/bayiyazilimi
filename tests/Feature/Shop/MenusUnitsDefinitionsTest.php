@@ -79,7 +79,7 @@ test('general settings defaults are used: tax rate for new products and country 
     expect(SystemDefaults::countryId())->toBe($country->id);
 });
 
-test('activity, cache and definitions sit under settings and section links open overview pages', function () {
+test('system tools, shipping and definitions sit under settings and section links open overview pages', function () {
     $admin = User::factory()->admin()->create();
 
     $this->withoutVite()->actingAs($admin)->get(route('panel.dashboard'))
@@ -89,7 +89,11 @@ test('activity, cache and definitions sit under settings and section links open 
             $definitions = $settings['panel.tools.definitions'];
 
             return $groups->firstWhere('key', 'tools') === null
-                && $settings->has(['panel.tools.activity', 'panel.tools.cache'])
+                // Etkinlik, ön bellek, eklentiler ve API Sistem Araçları açılır menüsünde.
+                && ! $settings->has(['panel.tools.activity'])
+                && collect($settings['panel.tools']['items'])->pluck('key')->all() === ['panel.tools.activity', 'panel.tools.cache', 'panel.settings.extensions', 'panel.settings.api-tokens']
+                && $settings['panel.shop.shipping']['href'] === route('panel.shop.shipping.index')
+                && ! collect($definitions['items'])->pluck('key')->contains('panel.shop.carriers.index')
                 && $definitions['collapsible'] === false
                 && $definitions['href'] === route('panel.tools.definitions.index')
                 && $settings['panel.settings.general']['href'] === route('panel.settings.general.overview')

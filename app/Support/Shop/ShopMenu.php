@@ -172,8 +172,42 @@ final class ShopMenu
             ],
         ]);
 
+        // Kargo Yönetimi: genel kural, firmalar / desi tabloları ve bayi grubu / bayi /
+        // ürün kuralları. Eklentiler (ör. sevkiyat) `child('panel', 'panel.shop.shipping', …)`
+        // ile bu bölüme ekran ekler; Genel Bakış kartları `panel.shop.shipping.summaries`.
+        $menu->add('panel', 'settings', [
+            'key' => 'panel.shop.shipping',
+            'title' => __('Kargo Yönetimi'),
+            'href' => route('panel.shop.shipping.index'),
+            'icon' => 'truck',
+            'permission' => 'panel.shop.shipping-settings.edit',
+            'order' => 35,
+            'collapsible' => false,
+            'items' => [
+                ['key' => 'panel.shop.shipping.index', 'title' => __('Genel Bakış'), 'href' => route('panel.shop.shipping.index'), 'icon' => 'layoutGrid', 'order' => 0],
+                [
+                    'key' => 'panel.shop.shipping-settings.edit',
+                    'title' => __('Kargo Ayarları'),
+                    'href' => route('panel.shop.shipping-settings.edit'),
+                    'icon' => 'package',
+                    'description' => __('Kargoyu kim öder, ücretsiz kargo eşiği, sabit ücret, varsayılan desi.'),
+                    'permission' => 'panel.shop.shipping-settings.edit',
+                    'order' => 10,
+                ],
+                [
+                    'key' => 'panel.shop.carriers.index',
+                    'title' => __('Kargo Firmaları'),
+                    'href' => route('panel.shop.carriers.index'),
+                    'icon' => 'truck',
+                    'description' => __('Kargo firmaları ve desi fiyat tabloları.'),
+                    'permission' => 'panel.shop.carriers.index',
+                    'order' => 20,
+                ],
+            ],
+        ]);
+
         // Tanımlamalar: çekirdeğin "Para Birimleri" ekranı yerine kurlarla
-        // birleşik mağaza ekranı; kargo firmaları da burada.
+        // birleşik mağaza ekranı.
         $menu->removeChild('panel', 'settings', 'panel.tools.definitions', 'panel.tools.definitions.currencies.index');
         $menu->addChild('panel', 'settings', 'panel.tools.definitions', [
             'key' => 'panel.shop.exchange-rates.index',
@@ -201,24 +235,6 @@ final class ShopMenu
             'description' => __('Mal kabulde seçilen tedarikçiler.'),
             'permission' => 'panel.shop.suppliers.index',
             'order' => 47,
-        ]);
-        $menu->addChild('panel', 'settings', 'panel.tools.definitions', [
-            'key' => 'panel.shop.carriers.index',
-            'title' => __('Kargo Firmaları'),
-            'href' => route('panel.shop.carriers.index'),
-            'icon' => 'truck',
-            'description' => __('Kargo firmaları ve desi fiyat tabloları.'),
-            'permission' => 'panel.shop.carriers.index',
-            'order' => 50,
-        ]);
-        $menu->addChild('panel', 'settings', 'panel.tools.definitions', [
-            'key' => 'panel.shop.shipping-settings.edit',
-            'title' => __('Kargo Ayarları'),
-            'href' => route('panel.shop.shipping-settings.edit'),
-            'icon' => 'package',
-            'description' => __('Sabit kargo ücreti, ücretsiz kargo eşiği, varsayılan desi.'),
-            'permission' => 'panel.shop.shipping-settings.edit',
-            'order' => 52,
         ]);
         $menu->addChild('panel', 'settings', 'panel.tools.definitions', [
             'key' => 'panel.shop.sales-settings.edit',

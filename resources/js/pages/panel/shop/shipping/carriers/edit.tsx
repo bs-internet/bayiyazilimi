@@ -42,7 +42,6 @@ import {
 } from '@/lib/decimal';
 import { formatNumber } from '@/lib/format';
 import { t } from '@/lib/i18n';
-import { dashboard } from '@/routes/panel';
 import {
     destroy,
     index as carriersIndex,
@@ -53,6 +52,7 @@ import {
     importMethod as importRates,
     update as updateRates,
 } from '@/routes/panel/shop/carriers/rates';
+import { index as shippingIndex } from '@/routes/panel/shop/shipping';
 import type { CarrierRateRow, ShopCarrier, ShopOption } from '@/types';
 
 type Props = {
@@ -676,7 +676,7 @@ export default function CarrierEdit({ carrier }: Props) {
 
 CarrierEdit.layout = {
     breadcrumbs: [
-        { title: t('Panel'), href: dashboard() },
+        { title: t('Kargo Yönetimi'), href: shippingIndex() },
         { title: t('Kargo Firmaları'), href: carriersIndex() },
     ],
 };

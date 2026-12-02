@@ -111,7 +111,7 @@ class OrderController extends Controller
                         ->values()
                     : [],
                 'tax_total' => self::money($order->tax_total, $order->currency_code),
-                'shipping_total' => Money::decimal($order->shipping_total)->isPositive() ? self::money($order->shipping_total, $order->currency_code) : __('Ücretsiz'),
+                'shipping_total' => $order->shippingText(fn ($v) => self::money($v, $order->currency_code)),
                 'payment_adjustment' => ! Money::decimal($order->payment_adjustment)->isZero() ? self::money($order->payment_adjustment, $order->currency_code) : null,
                 'payment_adjustment_label' => $order->payment_adjustment_label,
                 'grand_total' => self::money($order->grand_total, $order->currency_code),

@@ -92,7 +92,7 @@ test('panel shop index screens render', function (string $route, string $compone
     ['panel.shop.orders.index', 'panel/shop/orders/index'],
     ['panel.shop.quotes.index', 'panel/shop/quotes/index'],
     ['panel.shop.exchange-rates.index', 'panel/tools/definitions/exchange-rates/index'],
-    ['panel.shop.carriers.index', 'panel/tools/definitions/carriers/index'],
+    ['panel.shop.carriers.index', 'panel/shop/shipping/carriers/index'],
     ['panel.shop.contracts.index', 'panel/tools/definitions/contracts/index'],
     ['panel.shop.contracts.create', 'panel/tools/definitions/contracts/edit'],
     ['panel.shop.stock-settings.edit', 'panel/shop/stock/settings'],
@@ -489,7 +489,7 @@ test('the ETBİS QR code can only be managed while the storefront is installed',
 test('shipping settings and TCMB settings are saved from their definitions screens', function () {
     $this->actingAs($this->admin)->get(route('panel.shop.shipping-settings.edit'))
         ->assertOk()
-        ->assertInertia(fn ($page) => $page->component('panel/tools/definitions/shipping/index')->has('settings.free_shipping_threshold'));
+        ->assertInertia(fn ($page) => $page->component('panel/shop/shipping/settings')->has('settings.free_shipping_threshold'));
 
     $this->actingAs($this->admin)->put(route('panel.shop.shipping-settings.update'), [
         'shipping_fee' => '75,50', 'free_shipping_threshold' => '2500', 'default_product_desi' => '2',

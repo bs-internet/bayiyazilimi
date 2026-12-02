@@ -13,6 +13,7 @@ use App\Models\Currency;
 use App\Models\Product;
 use App\Models\User;
 use App\Support\Money;
+use App\Support\Shop\ShippingTerms;
 use Brick\Math\BigDecimal;
 use Brick\Math\BigNumber;
 use Brick\Math\RoundingMode;
@@ -30,6 +31,10 @@ use OpenSpout\Writer\XLSX\Writer;
  * desisi (ürün desisi × adet; desisi girilmemiş ürün için varsayılan desi)
  * tabloda bulunur; tablonun üstündeki her desi için firmanın "ek desi ücreti"
  * eklenir. Ücretsiz kargo eşiği ve "ücretsiz kargo" işaretli ürünler 0 TL'dir.
+ *
+ * Önce hesabın kargo kuralına bakılır (ShippingTerms: bayi → bayi grubu → genel;
+ * vitrinde ziyaretçi / müşteri kuralı): kargo ücretsizse ya da alıcı ödemeliyse
+ * siparişe kargo eklenmez; eşik de kuraldan gelir.
  */
 class ShippingService
 {
@@ -111,9 +116,15 @@ class ShippingService
      *
      * @param  Collection<int, array<string, mixed>>  $lines
      */
-    public function quote(Collection $lines, ?Carrier $carrier, BigNumber|int|string $grossTotal, Currency $currency): BigDecimal
+    public function quote(Collection $lines, ?Carrier $carrier, BigNumber|int|string $grossTotal, Currency $currency, ?ShippingTerms $terms = null): BigDecimal
     {
-        $normal = $this->normalQuote($lines, $carrier, $grossTotal, $currency);
+        $terms ??= ShippingTerms::forViewer();
+
+        if (! $terms->payer->charges()) {
+            return Money::round(0);
+        }
+
+        $normal = $this->normalQuote($lines, $carrier, $grossTotal, $currency, $terms->threshold);
 
         // Kampanyanın kargosu (Basket::lines `campaign_shipping`: ücretsiz / sabit).
         // Normal ücret daha düşükse (ör. eşik aşıldı) müşteri lehine o geçerlidir.
@@ -125,7 +136,7 @@ class ShippingService
     /**
      * @param  Collection<int, array<string, mixed>>  $lines
      */
-    private function normalQuote(Collection $lines, ?Carrier $carrier, BigNumber|int|string $grossTotal, Currency $currency): BigDecimal
+    private function normalQuote(Collection $lines, ?Carrier $carrier, BigNumber|int|string $grossTotal, Currency $currency, BigDecimal $threshold): BigDecimal
     {
         $free = Money::round(0);
 
@@ -134,8 +145,6 @@ class ShippingService
         }
 
         $base = $this->currencies->base();
-        $threshold = Money::round(ShopSettings::get('free_shipping_threshold'));
-
         if ($threshold->isPositive() && $this->currencies->convert($grossTotal, $currency, $base)->isGreaterThanOrEqualTo($threshold)) {
             return $free;
         }

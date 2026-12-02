@@ -71,7 +71,7 @@ test('content and shipping screens render', function (string $route, string $com
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page->component($component));
 })->with([
-    ['panel.shop.carriers.index', 'panel/tools/definitions/carriers/index'],
+    ['panel.shop.carriers.index', 'panel/shop/shipping/carriers/index'],
 ]);
 
 test('admin can manage carriers and desi rates manually and from excel', function () {
@@ -117,7 +117,7 @@ test('admin can manage carriers and desi rates manually and from excel', functio
     $this->actingAs($this->admin)
         ->get(route('panel.shop.carriers.edit', $carrier))
         ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->component('panel/tools/definitions/carriers/edit')->has('carrier.rates', 2));
+        ->assertInertia(fn (Assert $page) => $page->component('panel/shop/shipping/carriers/edit')->has('carrier.rates', 2));
 
     $this->actingAs($this->admin)
         ->get(route('panel.shop.carriers.template', ['carrier' => $carrier->id]))

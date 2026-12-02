@@ -163,7 +163,8 @@ class OrderController extends Controller
                 'marketing_consent_at' => $order->marketing_consent_at?->toIso8601String(),
                 'subtotal_formatted' => $fmt($order->subtotal),
                 'tax_total_formatted' => $fmt($order->tax_total),
-                'shipping_total_formatted' => Money::decimal($order->shipping_total)->isPositive() ? $fmt($order->shipping_total) : __('Ücretsiz'),
+                'shipping_total_formatted' => $order->shippingText($fmt),
+                'shipping_payer' => $order->shipping_payer?->value,
                 'discount_total_formatted' => Money::decimal($order->discount_total)->isPositive() ? $fmt($order->discount_total) : null,
                 // Ara toplam kampanya indirimi düşülmüş tutardır; indirim öncesi tutar özet için.
                 'gross_subtotal_formatted' => Money::decimal($order->discount_total)->isPositive() ? $fmt(Money::add($order->subtotal, $order->discount_total)) : null,

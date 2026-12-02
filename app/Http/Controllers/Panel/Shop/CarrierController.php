@@ -23,7 +23,7 @@ class CarrierController extends Controller
     {
         $carriers = Carrier::query()->withCount('rates')->orderByDesc('is_default')->ordered()->get();
 
-        return Inertia::render('panel/tools/definitions/carriers/index', [
+        return Inertia::render('panel/shop/shipping/carriers/index', [
             'carriers' => CarrierResource::collection($carriers)->resolve($request),
         ]);
     }
@@ -40,7 +40,7 @@ class CarrierController extends Controller
     {
         $carrier->load('rates');
 
-        return Inertia::render('panel/tools/definitions/carriers/edit', [
+        return Inertia::render('panel/shop/shipping/carriers/edit', [
             'carrier' => CarrierResource::make($carrier)->resolve($request),
         ]);
     }

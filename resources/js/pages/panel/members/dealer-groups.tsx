@@ -6,6 +6,7 @@ import { Page, PageTitle, TableCard } from '@/components/admin/page';
 import { DeleteButton, FormActions } from '@/components/confirm-delete';
 import InputError from '@/components/input-error';
 import { CreditTermsFields } from '@/components/ledger/credit-terms-fields';
+import { ShippingTermsFields } from '@/components/shop/shipping-terms-fields';
 import { Button } from '@/components/ui/button';
 import {
     Empty,
@@ -43,7 +44,12 @@ import {
     store,
     update,
 } from '@/routes/panel/shop/dealer-groups';
-import type { CreditTermOptions, CreditTermsValues } from '@/types';
+import type {
+    CreditTermOptions,
+    CreditTermsValues,
+    Option,
+    ShippingTermsValues,
+} from '@/types';
 
 type DealerGroup = {
     id: string;
@@ -54,21 +60,27 @@ type DealerGroup = {
     created_at: string;
     terms: CreditTermsValues;
     terms_label: string;
+    shipping: ShippingTermsValues;
+    /** Grubun kargo kuralı özeti (null = genel kural). */
+    shipping_summary: string | null;
 };
 
 type Props = {
     groups: DealerGroup[];
     termOptions: CreditTermOptions;
+    shippingOptions: Option<string>[];
 };
 
 function GroupFields({
     group,
     errors,
     termOptions,
+    shippingOptions,
 }: {
     group?: DealerGroup;
     errors: Partial<Record<string, string>>;
     termOptions: CreditTermOptions;
+    shippingOptions: Option<string>[];
 }) {
     return (
         <FieldGroup>
@@ -117,6 +129,11 @@ function GroupFields({
                 options={termOptions}
                 errors={errors}
             />
+            <ShippingTermsFields
+                values={group?.shipping}
+                options={shippingOptions}
+                errors={errors}
+            />
         </FieldGroup>
     );
 }
@@ -132,7 +149,13 @@ function SaveButton({ processing }: { processing: boolean }) {
     );
 }
 
-function CreateGroupSheet({ termOptions }: { termOptions: CreditTermOptions }) {
+function CreateGroupSheet({
+    termOptions,
+    shippingOptions,
+}: {
+    termOptions: CreditTermOptions;
+    shippingOptions: Option<string>[];
+}) {
     const [open, setOpen] = useState(false);
 
     return (
@@ -164,6 +187,7 @@ function CreateGroupSheet({ termOptions }: { termOptions: CreditTermOptions }) {
                             <GroupFields
                                 errors={errors}
                                 termOptions={termOptions}
+                                shippingOptions={shippingOptions}
                             />
                             <SaveButton processing={processing} />
                         </>
@@ -177,9 +201,11 @@ function CreateGroupSheet({ termOptions }: { termOptions: CreditTermOptions }) {
 function EditGroupSheet({
     group,
     termOptions,
+    shippingOptions,
 }: {
     group: DealerGroup;
     termOptions: CreditTermOptions;
+    shippingOptions: Option<string>[];
 }) {
     const [open, setOpen] = useState(false);
 
@@ -216,6 +242,7 @@ function EditGroupSheet({
                                 group={group}
                                 errors={errors}
                                 termOptions={termOptions}
+                                shippingOptions={shippingOptions}
                             />
                             {group.dealers_count > 0 && (
                                 <p className="text-sm text-muted-foreground">
@@ -257,7 +284,11 @@ function EditGroupSheet({
     );
 }
 
-export default function DealerGroups({ groups, termOptions }: Props) {
+export default function DealerGroups({
+    groups,
+    termOptions,
+    shippingOptions,
+}: Props) {
     return (
         <>
             <Head title={t('Bayi Grupları')} />
@@ -280,7 +311,10 @@ export default function DealerGroups({ groups, termOptions }: Props) {
                                     {t('Bayiler')}
                                 </Link>
                             </Button>
-                            <CreateGroupSheet termOptions={termOptions} />
+                            <CreateGroupSheet
+                                termOptions={termOptions}
+                                shippingOptions={shippingOptions}
+                            />
                         </>
                     }
                 />
@@ -304,6 +338,7 @@ export default function DealerGroups({ groups, termOptions }: Props) {
                                 <TableRow>
                                     <TableHead>{t('Grup')}</TableHead>
                                     <TableHead>{t('Çalışma şekli')}</TableHead>
+                                    <TableHead>{t('Kargo')}</TableHead>
                                     <TableHead className="text-right">
                                         {t('İndirim')}
                                     </TableHead>
@@ -360,6 +395,13 @@ export default function DealerGroups({ groups, termOptions }: Props) {
                                                 </div>
                                             )}
                                         </TableCell>
+                                        <TableCell className="text-sm">
+                                            {group.shipping_summary ?? (
+                                                <span className="text-muted-foreground">
+                                                    {t('Genel kural')}
+                                                </span>
+                                            )}
+                                        </TableCell>
                                         <TableCell className="text-right font-medium tabular-nums">
                                             %{formatNumber(group.discount_rate)}
                                         </TableCell>
@@ -378,9 +420,12 @@ export default function DealerGroups({ groups, termOptions }: Props) {
                                         </TableCell>
                                         <TableCell className="text-right">
                                             <EditGroupSheet
-                                                key={`${group.id}-${group.name}-${group.discount_rate}-${group.description}-${JSON.stringify(group.terms)}`}
+                                                key={`${group.id}-${group.name}-${group.discount_rate}-${group.description}-${JSON.stringify(group.terms)}-${JSON.stringify(group.shipping)}`}
                                                 group={group}
                                                 termOptions={termOptions}
+                                                shippingOptions={
+                                                    shippingOptions
+                                                }
                                             />
                                         </TableCell>
                                     </TableRow>

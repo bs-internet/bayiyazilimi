@@ -292,6 +292,13 @@ madde 1 gereğidir; müşterinin markası bunun yerine geçmez.
   şifreli (`enc:v1:` + `Crypt`) durur, `ShopSettings::all()`'a hiç girmez (vitrin sayfa verisi dahil
   hiçbir yere toplu gönderilmez), yalnız `ShopSettings::get()` ile adıyla okunur; boş gönderilirse
   üzerine yazılmaz. `APP_KEY` değişirse eski anahtar `APP_PREVIOUS_KEYS`'e yazılmalı.
+- **Kargo** (Ayarlar › Kargo Yönetimi; `panel.shop.shipping`, giriş sayfası kartları `panel.shop.shipping.summaries`):
+  ücret firmanın desi tablosundan ([ShippingService](app/Services/Shop/ShippingService.php)). Kimin ödediği ve ücretsiz
+  kargo eşiği [ShippingTerms](app/Support/Shop/ShippingTerms.php) ile çözülür: bayiye özel → bayi grubu → Kargo Ayarları
+  (genel); vitrin açıkken ziyaretçi / mağaza müşterisi için ayrı `retail_*` kuralı. `ShippingPayer`: `buyer` (siparişe
+  eklenir), `seller` (ücretsiz), `receiver` (alıcı ödemeli: toplama eklenmez). Sipariş o anki ödeyeni `orders.shipping_payer`'da
+  tutar; ekranda / e-postada kargo satırı `Order::shippingText()`. Üründeki "ücretsiz kargo" işaretli ürünler desiye girmez.
+  API: hesapta `shipping_payer` / `free_shipping_threshold` (yazılır), siparişte `totals.shipping_payer`.
 - **Medya:** çok biçimli `media` tablosu, `MediaService::attach/detach/reorder`, modelde `HasMedia`.
   Üyeye ait dosyalar `public|private/{hesap kodu}`, genel dosyalar `public|private/media` altında.
   Özel dosyalar `Media::temporaryUrl()` ile imzalı adresten verilir.
@@ -521,7 +528,9 @@ alanlar yalnız `Storefront::enabled()` iken görünür ve kapalıyken değerler
   genel 422 yerine render edilebilir istisnayla uyarı toast'ı döner.
 - **Menü** PHP'den `navigation` prop'uyla gelir; ikon string anahtardır,
   [navigation-icons.ts](resources/js/lib/navigation-icons.ts) Lucide bileşenine çevirir. Kenar çubuğu
-  elle kodlanmaz. Simge kipinde alt menüler açılır menü olarak görünür.
+  elle kodlanmaz. Simge kipinde alt menüler açılır menü olarak görünür. Ayarlar menüsünde etkinlik kayıtları,
+  ön bellek, eklentiler ve API **Sistem Araçları** (`panel.tools`, kendi sayfası yok) altındadır; eklentiler araçlarını
+  `child('panel', 'panel.tools', …)` ile ekler. Sayfası olmayan (`#`) grup alt öğesi kalmayınca gizlenir.
 - **Düğmeler:** bir grupta düğmelerden biri simgeliyse hepsi simgelidir (kaydet → Save, filtre → Search,
   vazgeç → X, sil → Trash2 …).
 - Karanlık kip `next-themes` ile; Tailwind v4 (yapılandırma dosyası yok, giriş `resources/css/app.css`).

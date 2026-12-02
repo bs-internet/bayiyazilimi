@@ -56,6 +56,7 @@ type Props = {
     ledger: LedgerData | null;
     collectionTypes: Option<string>[];
     termOptions: CreditTermOptions;
+    shippingOptions: Option<string>[];
     /** Müşteri hesapları var mı (vitrin modülü)? */
     customersEnabled: boolean;
 };
@@ -71,6 +72,7 @@ export default function Show({
     ledger,
     collectionTypes,
     termOptions,
+    shippingOptions,
     customersEnabled,
 }: Props) {
     const currentUser = user.data;
@@ -287,6 +289,7 @@ export default function Show({
                 dealerGroups={dealerGroups}
                 warehouses={warehouses}
                 termOptions={termOptions}
+                shippingOptions={shippingOptions}
                 customersEnabled={customersEnabled}
                 open={dealerDialogOpen}
                 onOpenChange={setDealerDialogOpen}
