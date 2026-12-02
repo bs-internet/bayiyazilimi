@@ -38,6 +38,7 @@ final class PermissionDependencies
         'panel.settings.general.asset.destroy' => ['panel.settings.general.edit'],
         'panel.settings.users.email.verify' => ['panel.settings.users.show'],
         'panel.settings.users.email.change' => ['panel.settings.users.show'],
+        'panel.shop.orders.products' => ['panel.shop.orders.edit'],
     ];
 
     /** @var array<string, array<int, string>>|null */

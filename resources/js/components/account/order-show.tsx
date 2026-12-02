@@ -1,6 +1,8 @@
 import { Form, Link } from '@inertiajs/react';
 import { RotateCcw, Undo2 } from 'lucide-react';
 
+import { OrderCardPayButton } from '@/components/account/order-card-pay';
+import type { OrderCardPayment } from '@/components/account/order-card-pay';
 import { AccountTitle } from '@/components/account/page-header';
 import type { SnapshotAddress } from '@/components/account/parts';
 import {
@@ -41,6 +43,8 @@ import { t } from '@/lib/i18n';
 export type OrderShowProps = {
     /** Havale / EFT ödemesi bekleyen siparişte gösterilecek banka hesapları. */
     bankAccounts?: BankAccountInfo[] | null;
+    /** Açık tutarı kartla ödeme (yalnız bayi paneli, sanal pos varsa). */
+    cardPayment?: OrderCardPayment | null;
     order: {
         id: string;
         number: string;
@@ -95,6 +99,7 @@ export function OrderShowContent({
     area,
     order,
     bankAccounts,
+    cardPayment,
 }: OrderShowProps & { area: AccountArea }) {
     const routes = accountRoutes(area);
     const discounts = order.discounts ?? [];
@@ -177,6 +182,13 @@ export function OrderShowContent({
                 }
                 actions={
                     <>
+                        {area === 'app' && cardPayment ? (
+                            <OrderCardPayButton
+                                orderId={order.id}
+                                orderNumber={order.number}
+                                data={cardPayment}
+                            />
+                        ) : null}
                         <Form
                             {...routes.orders.reorder.form(order.id)}
                             options={{ preserveScroll: true }}

@@ -22,6 +22,8 @@ import { OrderContactCard } from '@/components/panel/orders/order-contact-card';
 import { OrderCustomerCard } from '@/components/panel/orders/order-customer-card';
 import { OrderHistoryCard } from '@/components/panel/orders/order-history-card';
 import { OrderItemsCard } from '@/components/panel/orders/order-items-card';
+import { OrderManageActions } from '@/components/panel/orders/order-manage-actions';
+import type { OrderManage } from '@/components/panel/orders/order-manage-actions';
 import { OrderPaymentDialog } from '@/components/panel/orders/order-payment-dialog';
 import { OrderPaymentsCard } from '@/components/panel/orders/order-payments-card';
 import { OrderShippingCard } from '@/components/panel/orders/order-shipping-card';
@@ -44,6 +46,8 @@ type Props = {
     carriers: ShopOption[];
     /** Eklentilerin sipariş verisi (anahtar = eklenti), `orders.show.sidebar` yuvası için. */
     extensions: Record<string, unknown>;
+    /** Bayi siparişinde düzenleme / tahsilat / ödeme bağlantısı (bayi değilse null). */
+    manage: OrderManage | null;
 };
 
 export default function OrderShow({
@@ -52,6 +56,7 @@ export default function OrderShow({
     paymentStatuses,
     carriers,
     extensions,
+    manage,
 }: Props) {
     const [statusOpen, setStatusOpen] = useState(false);
     const isSuperAdmin = useIsSuperAdmin();
@@ -138,6 +143,12 @@ export default function OrderShow({
                     }
                     actions={
                         <>
+                            {manage && (
+                                <OrderManageActions
+                                    order={order}
+                                    manage={manage}
+                                />
+                            )}
                             <Button
                                 variant="outline"
                                 onClick={() => setPaymentOpen(true)}

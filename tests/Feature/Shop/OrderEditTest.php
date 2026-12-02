@@ -1,0 +1,221 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Enums\Shop\CustomerType;
+use App\Enums\Shop\OrderStatus;
+use App\Enums\Shop\PaymentStatus;
+use App\Enums\Shop\SaleMode;
+use App\Enums\Shop\StockMovementType;
+use App\Enums\Shop\TransactionType;
+use App\Enums\Status;
+use App\Exceptions\Shop\ShopException;
+use App\Models\AccountTransaction;
+use App\Models\Currency;
+use App\Models\Order;
+use App\Models\Payment;
+use App\Models\Product;
+use App\Models\User;
+use App\Models\Warehouse;
+use App\Notifications\Shop\OrderPaymentLinkNotification;
+use App\Notifications\Shop\OrderUpdatedNotification;
+use App\Services\Shop\LedgerService;
+use App\Services\Shop\OrderService;
+use App\Services\Shop\StockService;
+use App\Support\Payments\HostedCardGateway;
+use App\Support\Payments\PaymentRegistry;
+use Illuminate\Support\Facades\Notification;
+use Inertia\Testing\AssertableInertia as Assert;
+
+/**
+ * Yöneticinin bayi siparişini düzenlemesi, sipariş ekranından tahsilat ve
+ * bayiye kartla ödeme bağlantısı (kart bilgisi panelde alınmaz).
+ */
+beforeEach(function () {
+    $this->withoutVite();
+    Notification::fake();
+
+    $this->admin = User::factory()->admin()->create();
+    $this->admin->assignRole('Super Admin');
+    $this->member = User::query()->where('email', 'user@user.com')->firstOrFail();
+    $this->account = $this->member->account;
+    $this->account->update(['type' => CustomerType::Dealer]);
+    $this->ledger = app(LedgerService::class);
+    $this->warehouse = Warehouse::query()->where('code', 'DEPO')->firstOrFail();
+
+    $try = Currency::query()->where('code', 'TRY')->firstOrFail();
+    $this->product = fn (string $sku, int $stock, bool $backorder = false) => tap(Product::query()->create([
+        'sku' => $sku, 'name' => "Ürün {$sku}", 'slug' => strtolower($sku), 'price' => 100,
+        'currency_id' => $try->id, 'tax_rate' => 20, 'sale_mode' => SaleMode::Cart, 'status' => Status::Active,
+        'track_stock' => true, 'allow_backorder' => $backorder,
+    ]), fn (Product $p) => app(StockService::class)->change($p, $this->warehouse, $stock, StockMovementType::In));
+
+    $this->a = ($this->product)('ED-A', 10);
+    $this->b = ($this->product)('ED-B', 5);
+
+    // Bayi siparişi: 2 × A (KDV dahil 120), havale; Hazırlanıyor → cari borcu yazılmış.
+    $this->place = function (bool $confirm = true): Order {
+        $order = app(OrderService::class)->placeExternal(
+            [['product' => $this->a, 'quantity' => 2, 'unit_gross' => '120']],
+            [
+                'customer_name' => 'Bayi', 'email' => 'bayi@example.com', 'phone' => '0555',
+                'billing' => ['name' => 'Bayi', 'address' => 'Adres', 'city' => 'Bursa'],
+                'shipping' => ['name' => 'Bayi', 'address' => 'Adres', 'city' => 'Bursa'],
+            ],
+            $this->account,
+            'bank_transfer',
+        );
+        $order->forceFill(['user_id' => $this->member->id])->save();
+
+        if ($confirm) {
+            app(OrderService::class)->changeStatus($order->fresh(), OrderStatus::Processing, [], $this->admin);
+        }
+
+        return $order->fresh();
+    };
+
+    $this->line = fn (Product $p, int $qty, string $unit) => ['product_id' => $p->id, 'quantity' => $qty, 'unit_price' => $unit, 'tax_rate' => '20'];
+});
+
+test('the admin edits a confirmed dealer order: stock, totals, ledger and history follow', function () {
+    $order = ($this->place)();
+    expect($this->ledger->balance($this->account->id))->toEqualDecimal('240.0');
+
+    $this->actingAs($this->admin)
+        ->get(route('panel.shop.orders.edit', $order->id))
+        ->assertInertia(fn (Assert $page) => $page->component('panel/shop/orders/edit')
+            ->where('order.items.0.quantity', 2)
+            ->where('order.items.0.unit_price', '100.0000'));
+
+    $this->actingAs($this->admin)
+        ->put(route('panel.shop.orders.update', $order->id), [
+            'items' => [($this->line)($this->a, 3, '90'), ($this->line)($this->b, 1, '50')],
+            'shipping_total' => '0',
+            'note' => 'Telefonda anlaşılan fiyat',
+            'notify' => true,
+        ])
+        ->assertSessionHasNoErrors()
+        ->assertRedirect(route('panel.shop.orders.show', $order->id));
+
+    $order->refresh();
+
+    // 3 × 90 + 1 × 50 = 320 + %20 KDV = 384.
+    expect($order->items()->count())->toBe(2)
+        ->and($order->subtotal)->toBeMoney('320.00')
+        ->and($order->grand_total)->toBeMoney('384.00')
+        ->and($order->stock_deducted)->toBeTrue()
+        ->and($this->a->fresh()->stock)->toBe(7)
+        ->and($this->b->fresh()->stock)->toBe(4)
+        ->and($this->ledger->balance($this->account->id))->toEqualDecimal('384.0')
+        ->and(AccountTransaction::query()->where('source_id', $order->id)->where('type', TransactionType::Order)->whereNull('reversed_at')->whereNull('reversal_of')->sole()->amount)->toEqualDecimal('384.0')
+        ->and($order->histories()->where('note', 'like', '%Telefonda%')->exists())->toBeTrue();
+
+    Notification::assertSentOnDemand(OrderUpdatedNotification::class);
+});
+
+test('editing keeps untouched lines and refuses stock shortages', function () {
+    $order = ($this->place)();
+    $itemId = $order->items()->sole()->id;
+
+    // A aynı kalır (satırı korunur), B eklenir.
+    app(OrderService::class)->updateItems($order, [($this->line)($this->a, 2, '100'), ($this->line)($this->b, 2, '40')], '0', null, false, $this->admin);
+    expect($order->items()->where('id', $itemId)->exists())->toBeTrue();
+
+    // Stoğu 5 olan B'den 6 istenemez; hiçbir şey değişmez.
+    expect(fn () => app(OrderService::class)->updateItems($order->fresh(), [($this->line)($this->a, 2, '100'), ($this->line)($this->b, 6, '40')], '0', null, false, $this->admin))
+        ->toThrow(ShopException::class);
+
+    expect($order->fresh()->items()->where('product_id', $this->b->id)->sole()->quantity)->toBe(2)
+        ->and($this->b->fresh()->stock)->toBe(3);
+
+    Notification::assertSentOnDemandTimes(OrderUpdatedNotification::class, 0);
+});
+
+test('paid, shipped and storefront orders cannot be edited', function () {
+    $paid = ($this->place)();
+    app(OrderService::class)->updatePaymentStatus($paid, PaymentStatus::Paid, $this->admin);
+
+    $this->actingAs($this->admin)
+        ->put(route('panel.shop.orders.update', $paid->id), ['items' => [($this->line)($this->a, 1, '1')], 'shipping_total' => '0'])
+        ->assertSessionHas('toast.type', 'warning');
+    expect($paid->fresh()->grand_total)->toBeMoney('240.00');
+
+    $this->actingAs($this->admin)->get(route('panel.shop.orders.edit', $paid->id))
+        ->assertRedirect(route('panel.shop.orders.show', $paid->id));
+
+    $storefront = ($this->place)();
+    $this->account->update(['type' => CustomerType::Customer]);
+    expect(app(OrderService::class)->editBlocker($storefront->fresh()))->not->toBeNull();
+});
+
+test('a collection entered from the order screen confirms a waiting order and closes it', function () {
+    $order = ($this->place)(confirm: false);
+    expect($order->status)->toBe(OrderStatus::Pending);
+
+    $this->actingAs($this->admin)
+        ->post(route('panel.shop.ledger.collect', $this->account->id), [
+            'type' => 'cash', 'amount' => '240', 'order_ids' => [$order->id],
+        ])
+        ->assertSessionHasNoErrors();
+
+    $order->refresh();
+    expect($order->status)->toBe(OrderStatus::Processing)
+        ->and($order->payment_status)->toBe(PaymentStatus::Paid)
+        ->and($this->ledger->balance($this->account->id))->toEqualDecimal('0.0');
+});
+
+test('the admin sends a card payment link and the dealer pays the order on the provider page', function () {
+    $gateway = Mockery::mock(HostedCardGateway::class)->makePartial();
+    $gateway->shouldReceive('key')->andReturn('test_card');
+    $gateway->shouldReceive('label')->andReturn('Test Kart');
+    $gateway->shouldReceive('available')->andReturn(true);
+    app(PaymentRegistry::class)->add($gateway);
+
+    $order = ($this->place)();
+
+    $this->actingAs($this->admin)->get(route('panel.shop.orders.show', $order->id))
+        ->assertInertia(fn (Assert $page) => $page->where('manage.card_link', true)->where('manage.payable', '240.00'));
+
+    $this->actingAs($this->admin)
+        ->post(route('panel.shop.orders.payment-link', $order->id))
+        ->assertSessionHas('toast.type', 'success');
+    Notification::assertSentOnDemand(OrderPaymentLinkNotification::class, fn ($n, $channels, $notifiable) => $notifiable->routes['mail'] === 'bayi@example.com');
+
+    $this->flushSession();
+    $this->actingAs($this->member)->get(route('app.shop.orders.show', ['order' => $order->id, 'ode' => 1]))
+        ->assertInertia(fn (Assert $page) => $page->where('cardPayment.open', true)->has('cardPayment.gateways', 1));
+
+    $this->actingAs($this->member)
+        ->post(route('app.shop.orders.pay', $order->id), ['gateway' => 'test_card'])
+        ->assertRedirectContains('/odeme/kart/');
+
+    $payment = Payment::query()->where('order_id', $order->id)->where('status', PaymentStatus::Pending)->sole();
+    expect($payment->amount)->toBeMoney('240.00')->and($payment->method)->toBe('test_card');
+
+    // Başarısız deneme siparişe dokunmaz (siparişin yöntemi havale).
+    (fn () => $this->fail($payment, 'red'))->call($gateway);
+    expect($order->fresh()->status)->toBe(OrderStatus::Processing)
+        ->and($payment->fresh()->status)->toBe(PaymentStatus::Failed);
+
+    $this->actingAs($this->member)->post(route('app.shop.orders.pay', $order->id), ['gateway' => 'test_card']);
+    $retry = Payment::query()->where('order_id', $order->id)->where('status', PaymentStatus::Pending)->sole();
+    (fn () => $this->complete($retry, '240.00', 1, []))->call($gateway);
+
+    expect($order->fresh()->payment_status)->toBe(PaymentStatus::Paid)
+        ->and($this->ledger->balance($this->account->id))->toEqualDecimal('0.0');
+
+    // Ödenmiş sipariş için bağlantı yok.
+    $this->flushSession();
+    $this->actingAs($this->admin)
+        ->post(route('panel.shop.orders.payment-link', $order->id))
+        ->assertSessionHas('toast.type', 'warning');
+});
+
+test('another dealer cannot pay someone else\'s order', function () {
+    $order = ($this->place)();
+    $other = User::factory()->member()->create();
+
+    $this->actingAs($other)
+        ->post(route('app.shop.orders.pay', $order->id), ['gateway' => 'test_card'])
+        ->assertNotFound();
+});

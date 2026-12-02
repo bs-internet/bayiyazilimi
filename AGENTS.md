@@ -174,6 +174,19 @@ bağlanan modele güvenilmez). `status` başka yerde yazılmaz.
   Stok sipariş anında düşer; iptal ve başarısız dışındaki her durum stoğu tutar. İptal edilen
   teklif siparişi yeniden açılırsa teklifi yeniden bağlanır ya da reddedilir. Onay bekleyen
   vadeli sipariş onaylanırken kredi yeniden değerlendirilir (`CreditService::decide(locking: true)`).
+- **Sipariş düzenleme** — yalnız bayi siparişi, kargolanmamış (Ödeme Bekleniyor / Onay Bekliyor /
+  Hazırlanıyor), ödemesi hiç alınmamış, bekleyen ödemesi ya da havale bildirimi olmayan
+  (`OrderService::editBlocker()`). `updateItems()` kilit altında: değişmeyen ürünün satırları (kampanya
+  indirimiyle) korunur, değişen ürün tek satıra iner; stok geri alınıp yeniden düşülür (artan adet
+  denetlenir), toplamlar ve ödeme farkı yeniden hesaplanır, kesinleşmiş cari borç ters kayıt + yeni
+  borçla eşitlenir (vadelide artışta kredi kuralı). `OrderUpdatedEvent` → geçmiş, e-posta (isteğe bağlı),
+  `order.updated` webhook'u.
+- **Sipariş tahsilatı** — panelde kart bilgisi alınmaz. Sipariş ekranındaki "Tahsilat ekle" cari tahsilatıdır
+  (o sipariş seçili); "Ödeme Bekleniyor" sipariş tahsilatla onaylanır. Kartla ödeme için yönetici bağlantı
+  gönderir (`OrderPaymentLinkService`): bayi kendi panelinde siparişten açık tutarı (cari borcunun
+  kapanmamış kısmı ya da genel toplam) güvenli ödeme sayfasında öder; ödeme siparişe bağlı açılır,
+  `markPaid` ile sonuçlanır. Siparişin kendi yönteminden farklı yöntemdeki bu ödeme başarısız / zaman
+  aşımı olursa yalnız ödeme kapanır, sipariş beklemeye devam eder.
 - **Ödeme** — `markPaid()` / `markPaymentFailed()` / `updatePaymentStatus()` siparişi kilitler.
   Ödenmiş, iptal edilmiş ya da süresi dolmuş siparişe gelen sağlayıcı ödemesi siparişe uygulanmaz:
   ödeme cariye alacak yazılır, sipariş açılmaz, `UnappliedPaymentReceivedEvent` yöneticilere bildirir.

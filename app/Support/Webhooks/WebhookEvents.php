@@ -14,6 +14,8 @@ final class WebhookEvents
 
     public const ORDER_STATUS_CHANGED = 'order.status_changed';
 
+    public const ORDER_UPDATED = 'order.updated';
+
     public const ORDER_PAID = 'order.paid';
 
     public const ORDER_INVOICED = 'order.invoiced';
@@ -34,6 +36,7 @@ final class WebhookEvents
         $core = [
             self::ORDER_CREATED => __('Sipariş oluşturuldu'),
             self::ORDER_STATUS_CHANGED => __('Sipariş durumu değişti'),
+            self::ORDER_UPDATED => __('Sipariş içeriği düzenlendi'),
             self::ORDER_PAID => __('Sipariş ödendi'),
             self::ORDER_INVOICED => __('Sipariş faturalandı'),
             self::ACCOUNT_TRANSACTION => __('Cari hareket kaydedildi'),

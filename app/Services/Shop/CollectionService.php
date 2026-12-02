@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace App\Services\Shop;
 
 use App\Enums\Shop\CollectionType;
+use App\Enums\Shop\OrderStatus;
 use App\Enums\Shop\PaymentStatus;
 use App\Enums\Shop\TransactionDirection;
 use App\Enums\Shop\TransactionType;
 use App\Exceptions\Shop\ShopException;
 use App\Models\Account;
 use App\Models\AccountTransaction;
+use App\Models\Order;
 use App\Models\Payment;
 use App\Models\User;
 use App\Support\Money;
@@ -27,6 +29,7 @@ class CollectionService
     public function __construct(
         private readonly LedgerService $ledger,
         private readonly ChequeService $cheques,
+        private readonly OrderService $orders,
     ) {}
 
     /**
@@ -53,7 +56,7 @@ class CollectionService
             throw new ShopException(__('Çek / senet için seri no ve vade tarihi girilmelidir.'));
         }
 
-        return DB::transaction(function () use ($account, $causer, $data, $type, $amount, $image) {
+        $payment = DB::transaction(function () use ($account, $causer, $data, $type, $amount, $image) {
             $payment = Payment::query()->create([
                 'account_id' => $account->id,
                 'order_id' => null,
@@ -77,6 +80,33 @@ class CollectionService
 
             return $payment;
         });
+
+        $this->confirmPendingOrders($account, $causer, $data['order_ids'] ?? []);
+
+        return $payment;
+    }
+
+    /**
+     * Tahsilatla kapatılmak istenen "Ödeme Bekleniyor" siparişler onaylanır (Hazırlanıyor):
+     * cari borcu yazılır ve tahsilat önce onu kapatır (dağıtım her kayıtta baştan hesaplanır).
+     *
+     * @param  array<int, string>  $orderIds
+     */
+    private function confirmPendingOrders(Account $account, User $causer, array $orderIds): void
+    {
+        if ($orderIds === []) {
+            return;
+        }
+
+        Order::query()->withoutGlobalScopes()
+            ->whereKey($orderIds)
+            ->where('account_id', $account->id)
+            ->where('status', OrderStatus::Pending)
+            ->where('payment_status', PaymentStatus::Pending)
+            ->get()
+            ->each(fn (Order $order) => $this->orders->changeStatus($order, OrderStatus::Processing, [
+                'note' => __('Tahsilat girildi; sipariş onaylandı.'),
+            ], $causer));
     }
 
     /**

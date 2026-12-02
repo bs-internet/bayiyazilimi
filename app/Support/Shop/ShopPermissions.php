@@ -28,6 +28,10 @@ final class ShopPermissions
                 'panel.shop.orders.invoice' => __('Sipariş fatura bilgisini güncelle'),
                 'panel.shop.orders.change-lot' => __('Siparişte lot / seri numarasını değiştir'),
                 'panel.shop.orders.pick-list' => __('Toplama listesi oluştur / yazdır'),
+                'panel.shop.orders.edit' => __('Sipariş düzenleme ekranı'),
+                'panel.shop.orders.products' => __('Sipariş düzenlemede ürün ara'),
+                'panel.shop.orders.update' => __('Sipariş içeriğini (ürün, adet, fiyat) düzenle'),
+                'panel.shop.orders.payment-link' => __('Bayiye kartla ödeme bağlantısı gönder'),
             ],
             __('Cari') => [
                 'panel.shop.ledger.index' => __('Cari durumu ve müşteri carisini görüntüle'),

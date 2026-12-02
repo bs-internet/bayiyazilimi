@@ -28,15 +28,19 @@ export function LineItemsCard({
     units,
     money,
     errors,
+    description,
 }: {
     items: Line[];
     setItems: (items: Line[]) => void;
     currencyCode: string;
     editable: boolean;
     unpriced: number;
-    units: ShopOption[];
+    /** Verilmezse satırlarda birim alanı gösterilmez. */
+    units?: ShopOption[];
     money: (value: DecimalInput) => string;
     errors: Record<string, string | undefined>;
+    /** Kartın açıklaması (verilmezse teklif açıklaması). */
+    description?: string;
 }) {
     const updateLine = (productId: string, patch: Partial<Line>) =>
         setItems(
@@ -60,10 +64,13 @@ export function LineItemsCard({
     return (
         <SectionCard
             title={t('Ürünler')}
-            description={t(
-                "Teklif fiyatlarını :currency_code olarak girin: KDV'siz fiyat, KDV'li fiyat ya da satır toplamından biri yeter, diğerleri hesaplanır. Liste fiyatı talep anındaki site fiyatıdır.",
-                { currency_code: currencyCode },
-            )}
+            description={
+                description ??
+                t(
+                    "Teklif fiyatlarını :currency_code olarak girin: KDV'siz fiyat, KDV'li fiyat ya da satır toplamından biri yeter, diğerleri hesaplanır. Liste fiyatı talep anındaki site fiyatıdır.",
+                    { currency_code: currencyCode },
+                )
+            }
             action={
                 editable && unpriced > 0 ? (
                     <Button

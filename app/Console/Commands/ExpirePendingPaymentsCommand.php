@@ -64,8 +64,11 @@ final class ExpirePendingPaymentsCommand extends Command
                     $expired++;
                 });
 
+            // Siparişten bağımsız tahsilatlar ve siparişin kendi yönteminden farklı yöntemle
+            // (ödeme bağlantısı) açılan ödemeler: yalnız ödeme kapanır, sipariş beklemeye devam eder.
             Payment::query()
-                ->whereNull('order_id')
+                ->where(fn ($q) => $q->whereNull('order_id')
+                    ->orWhereHas('order', fn ($o) => $o->where('payment_method', '!=', $key)))
                 ->where('method', $key)
                 ->where('status', PaymentStatus::Pending)
                 ->where('updated_at', '<', $cutoff)

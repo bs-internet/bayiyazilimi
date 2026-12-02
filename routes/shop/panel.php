@@ -170,6 +170,11 @@ Route::prefix('shop')->name('shop.')->group(function () {
         Route::patch('/{order}/note', 'note')->name('note');
         Route::put('/{order}/invoice', 'invoice')->name('invoice');
         Route::post('/{order}/lot', 'changeLot')->name('change-lot');
+        // İçerik düzenleme (bayi siparişi, kargolanmamış, ödenmemiş) ve bayiye kartla ödeme bağlantısı.
+        Route::get('/{order}/edit', 'edit')->name('edit');
+        Route::get('/{order}/products', 'products')->name('products');
+        Route::put('/{order}', 'update')->name('update');
+        Route::post('/{order}/payment-link', 'paymentLink')->middleware('throttle:10,1')->name('payment-link');
     });
 
     // Cari hesap: bakiye listesi, tahsilatlar, elle kayıt, ekstre.

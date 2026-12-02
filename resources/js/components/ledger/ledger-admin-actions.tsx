@@ -13,7 +13,7 @@ import { useState } from 'react';
 
 import { ConfirmDelete } from '@/components/confirm-delete';
 import InputError from '@/components/input-error';
-import { OpenOrderPicker } from '@/components/ledger/open-order-picker';
+import { CollectionDialog } from '@/components/ledger/collection-dialog';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -40,7 +40,6 @@ import { useCan } from '@/hooks/use-permissions';
 import { t } from '@/lib/i18n';
 import {
     adjust,
-    collect,
     exportMethod,
     print,
     reverse,
@@ -87,9 +86,7 @@ export function LedgerAdminActions({
     const recipients = ledger.recipients ?? [];
     const [collectOpen, setCollectOpen] = useState(false);
     const [adjustOpen, setAdjustOpen] = useState(false);
-    const [type, setType] = useState(collectionTypes[0]?.value ?? 'cash');
     const [direction, setDirection] = useState('debit');
-    const instrument = type === 'cheque' || type === 'promissory_note';
     const [opening, setOpening] = useState(false);
     const query = {
         query: {
@@ -221,184 +218,14 @@ export function LedgerAdminActions({
                 </DialogContent>
             </Dialog>
 
-            <Dialog open={collectOpen} onOpenChange={setCollectOpen}>
-                <DialogContent className="max-h-[90vh] overflow-y-auto">
-                    <DialogHeader>
-                        <DialogTitle>{t('Tahsilat ekle')}</DialogTitle>
-                        <DialogDescription>
-                            {t(
-                                'Tahsilat cariye alacak olarak yazılır ( :currency).',
-                                { currency: ledger.currency },
-                            )}
-                        </DialogDescription>
-                    </DialogHeader>
-                    <Form
-                        {...collect.form(ledger.account_id)}
-                        options={{ preserveScroll: true }}
-                        onSuccess={() => setCollectOpen(false)}
-                        resetOnSuccess
-                        className="flex flex-col gap-4"
-                    >
-                        {({ errors, processing }) => (
-                            <>
-                                <input type="hidden" name="type" value={type} />
-                                <div className="grid gap-4 sm:grid-cols-2">
-                                    <div className="grid gap-2">
-                                        <Label>{t('Tür')}</Label>
-                                        <Select
-                                            value={type}
-                                            onValueChange={setType}
-                                        >
-                                            <SelectTrigger>
-                                                <SelectValue />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                {collectionTypes.map((t) => (
-                                                    <SelectItem
-                                                        key={t.value}
-                                                        value={t.value}
-                                                    >
-                                                        {t.label}
-                                                    </SelectItem>
-                                                ))}
-                                            </SelectContent>
-                                        </Select>
-                                        <InputError message={errors.type} />
-                                    </div>
-                                    <div className="grid gap-2">
-                                        <Label htmlFor="collect_amount">
-                                            {t('Tutar (:currency)', {
-                                                currency: ledger.currency,
-                                            })}
-                                        </Label>
-                                        <Input
-                                            id="collect_amount"
-                                            name="amount"
-                                            type="number"
-                                            step="0.01"
-                                            min="0.01"
-                                            required
-                                        />
-                                        <InputError message={errors.amount} />
-                                    </div>
-                                    <div className="grid gap-2">
-                                        <Label htmlFor="collect_date">
-                                            {t('Tarih')}
-                                        </Label>
-                                        <Input
-                                            id="collect_date"
-                                            name="date"
-                                            type="date"
-                                            defaultValue={today()}
-                                            max={today()}
-                                        />
-                                        <InputError message={errors.date} />
-                                    </div>
-                                </div>
-                                {instrument && (
-                                    <div className="grid gap-4 rounded-lg border p-4 sm:grid-cols-2">
-                                        <div className="grid gap-2">
-                                            <Label htmlFor="collect_serial">
-                                                {t('Seri no')}
-                                            </Label>
-                                            <Input
-                                                id="collect_serial"
-                                                name="serial_no"
-                                                maxLength={64}
-                                                required
-                                            />
-                                            <InputError
-                                                message={errors.serial_no}
-                                            />
-                                        </div>
-                                        <div className="grid gap-2">
-                                            <Label htmlFor="collect_due">
-                                                {t('Vade')}
-                                            </Label>
-                                            <Input
-                                                id="collect_due"
-                                                name="due_date"
-                                                type="date"
-                                                required
-                                            />
-                                            <InputError
-                                                message={errors.due_date}
-                                            />
-                                        </div>
-                                        {type === 'cheque' && (
-                                            <>
-                                                <div className="grid gap-2">
-                                                    <Label htmlFor="collect_bank">
-                                                        {t('Banka')}
-                                                    </Label>
-                                                    <Input
-                                                        id="collect_bank"
-                                                        name="bank_name"
-                                                        maxLength={255}
-                                                    />
-                                                </div>
-                                                <div className="grid gap-2">
-                                                    <Label htmlFor="collect_branch">
-                                                        {t('Şube')}
-                                                    </Label>
-                                                    <Input
-                                                        id="collect_branch"
-                                                        name="branch"
-                                                        maxLength={255}
-                                                    />
-                                                </div>
-                                            </>
-                                        )}
-                                        <div className="grid gap-2">
-                                            <Label htmlFor="collect_drawer">
-                                                {type === 'cheque'
-                                                    ? t('Keşideci')
-                                                    : t('Borçlu')}
-                                            </Label>
-                                            <Input
-                                                id="collect_drawer"
-                                                name="drawer"
-                                                maxLength={255}
-                                            />
-                                        </div>
-                                        <div className="grid gap-2">
-                                            <Label htmlFor="collect_image">
-                                                {t('Görsel (isteğe bağlı)')}
-                                            </Label>
-                                            <Input
-                                                id="collect_image"
-                                                name="image"
-                                                type="file"
-                                                accept="image/*,application/pdf"
-                                            />
-                                            <InputError
-                                                message={errors.image}
-                                            />
-                                        </div>
-                                    </div>
-                                )}
-                                <div className="grid gap-2">
-                                    <Label htmlFor="collect_description">
-                                        {t('Açıklama')}
-                                    </Label>
-                                    <Input
-                                        id="collect_description"
-                                        name="description"
-                                        maxLength={255}
-                                        placeholder={t('Ör. dekont no, banka')}
-                                    />
-                                    <InputError message={errors.description} />
-                                </div>
-                                <OpenOrderPicker
-                                    orders={ledger.open_orders}
-                                    error={errors.order_ids}
-                                />
-                                <DialogButtons processing={processing} />
-                            </>
-                        )}
-                    </Form>
-                </DialogContent>
-            </Dialog>
+            <CollectionDialog
+                accountId={ledger.account_id}
+                currency={ledger.currency}
+                collectionTypes={collectionTypes}
+                openOrders={ledger.open_orders}
+                open={collectOpen}
+                onOpenChange={setCollectOpen}
+            />
 
             <Dialog open={adjustOpen} onOpenChange={setAdjustOpen}>
                 <DialogContent>

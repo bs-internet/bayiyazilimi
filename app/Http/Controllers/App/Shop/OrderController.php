@@ -11,6 +11,7 @@ use App\Http\Controllers\Controller;
 use App\Models\BankAccount;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Services\Shop\OrderPaymentLinkService;
 use App\Services\Shop\QuickOrderService;
 use App\Services\Shop\ReturnService;
 use App\Support\Money;
@@ -59,7 +60,17 @@ class OrderController extends Controller
 
         $order->load(['items', 'histories', 'carrier']);
 
+        // Kartla ödeme (yalnız bayi panelinde, açık tutar ve sanal pos varsa); ?ode=1 ödeme bağlantısından gelir.
+        $links = app(OrderPaymentLinkService::class);
+        $payable = str_starts_with($this->page('orders/show'), 'app/') ? $links->payableAmount($order) : null;
+        $gateways = $payable !== null ? $links->gateways($request->user(), $payable) : [];
+
         return Inertia::render($this->page('orders/show'), [
+            'cardPayment' => $gateways !== [] ? [
+                'amount' => Money::format($payable),
+                'gateways' => array_values(array_map(fn ($g) => ['value' => $g->key(), 'label' => $g->label()], $gateways)),
+                'open' => $request->boolean('ode'),
+            ] : null,
             // Havale / EFT ödemesi bekleyen siparişte hesap bilgileri (yöntemin
             // açıklamasında "sipariş sayfasında yer alır" denir).
             'bankAccounts' => $order->payment_method === 'bank_transfer'
@@ -145,6 +156,20 @@ class OrderController extends Controller
             $added > 0 => ['type' => 'warning', 'message' => __(':added ürün sepete eklendi, :failed ürün eklenemedi.', ['added' => $added, 'failed' => $failed])],
             default => ['type' => 'error', 'message' => __('Hiçbir ürün sepete eklenemedi.')],
         });
+    }
+
+    /**
+     * Siparişin açık tutarını kartla öde: kart sürücüsünün güvenli (3D) ödeme sayfasına yönlendirir.
+     */
+    public function pay(Request $request, Order $order, OrderPaymentLinkService $links): RedirectResponse
+    {
+        abort_unless($order->account_id !== null && $order->account_id === $request->user()?->account_id, 404);
+
+        $data = $request->validate([
+            'gateway' => ['required', 'string', 'max:24'],
+        ], [], ['gateway' => __('ödeme yöntemi')]);
+
+        return redirect()->to($links->start($order, $request->user(), $data['gateway']));
     }
 
     public static function money(BigNumber|int|string|null $amount, string $code): string

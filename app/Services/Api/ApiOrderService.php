@@ -90,6 +90,15 @@ final class ApiOrderService
     /** Bayinin KDV dahil birim fiyatı (ana para biriminde). */
     public static function dealerGross(Product $product, Account $account): BigDecimal
     {
+        return Money::withRate(Money::toBase(self::dealerNet($product, $account), $product->currency), $product->tax_rate);
+    }
+
+    /**
+     * Bayinin KDV hariç birim fiyatı, ürünün kendi para biriminde: ürün indirimi
+     * yoksa bayi / grup indirimi uygulanır.
+     */
+    public static function dealerNet(Product $product, Account $account): BigDecimal
+    {
         $price = $product->price;
 
         if ($price->isPositive() && $product->discountRate() === 0) {
@@ -100,7 +109,7 @@ final class ApiOrderService
             }
         }
 
-        return Money::withRate(Money::toBase($price, $product->currency), $product->tax_rate);
+        return $price;
     }
 
     /**

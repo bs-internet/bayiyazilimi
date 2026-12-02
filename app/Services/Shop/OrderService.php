@@ -9,10 +9,12 @@ use App\Enums\Shop\OrderStatus;
 use App\Enums\Shop\PaymentNotificationStatus;
 use App\Enums\Shop\PaymentStatus;
 use App\Enums\Shop\RefundStatus;
+use App\Enums\Shop\TransactionType;
 use App\Events\Shop\OrderInvoicedEvent;
 use App\Events\Shop\OrderPaidEvent;
 use App\Events\Shop\OrderPlacedEvent;
 use App\Events\Shop\OrderStatusChangedEvent;
+use App\Events\Shop\OrderUpdatedEvent;
 use App\Events\Shop\StockReservationExpiredEvent;
 use App\Events\Shop\UnappliedPaymentReceivedEvent;
 use App\Exceptions\Shop\ShopException;
@@ -21,6 +23,7 @@ use App\Models\Carrier;
 use App\Models\Currency;
 use App\Models\Order;
 use App\Models\OrderHistory;
+use App\Models\OrderItem;
 use App\Models\Payment;
 use App\Models\PaymentNotification;
 use App\Models\Product;
@@ -29,12 +32,14 @@ use App\Models\User;
 use App\Models\Warehouse;
 use App\Support\Ledger\CreditTerms;
 use App\Support\Money;
+use App\Support\Payments\Gateways\OnAccountGateway;
 use App\Support\Payments\PaymentContext;
 use App\Support\Payments\PaymentGateway;
 use App\Support\Payments\PaymentMethods;
 use App\Support\Payments\PaymentRegistry;
 use App\Support\Shop\Campaigns\CampaignUsages;
 use App\Support\Shop\CheckoutGuard;
+use Brick\Math\BigDecimal;
 use Brick\Math\BigNumber;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -414,7 +419,9 @@ class OrderService
                 QuoteService::orderReopened($order);
             }
 
-            $payment ??= $order->payments()->where('status', PaymentStatus::Pending)->latest()->first();
+            // Yalnız siparişin kendi yöntemindeki bekleyen ödeme: ödeme bağlantısıyla açılmış
+            // (başka yöntemdeki) kart ödemesi elle onayda "ödendi" sayılmaz.
+            $payment ??= $order->payments()->where('status', PaymentStatus::Pending)->where('method', $order->payment_method)->latest()->first();
 
             if ($payment === null) {
                 $payment = $order->payments()->create([
@@ -863,6 +870,221 @@ class OrderService
                 'user_id' => $causer->id,
             ]);
         });
+    }
+
+    /**
+     * Yöneticinin sipariş içeriğini düzenleyemeyeceği durumun nedeni (null =
+     * düzenlenebilir): yalnız bayi siparişi; kargoya verilmemiş, açık; ödemesi
+     * hiç alınmamış ve sonuçlanmayı bekleyen ödemesi / havale bildirimi olmayan.
+     */
+    public function editBlocker(Order $order): ?string
+    {
+        $order->loadMissing('account');
+
+        return match (true) {
+            $order->account === null || ! $order->account->isDealer() => __('Yalnız bayi siparişleri düzenlenebilir.'),
+            ! in_array($order->status, [OrderStatus::Pending, OrderStatus::AwaitingApproval, OrderStatus::Processing], true),
+            $order->shipped_at !== null => __('Yalnız kargoya verilmemiş açık siparişler düzenlenebilir.'),
+            $order->payment_status !== PaymentStatus::Pending => __('Ödemesi (kısmen) alınmış sipariş düzenlenemez.'),
+            $order->payments()->whereIn('status', [PaymentStatus::Pending, PaymentStatus::Paid])->exists() => __('Siparişin sonuçlanmamış bir ödemesi var; ödeme sonuçlanınca düzenleyin.'),
+            PaymentNotification::query()->where('order_id', $order->id)->where('status', PaymentNotificationStatus::Pending)->exists() => __('Siparişin incelemede bekleyen havale bildirimi var.'),
+            default => null,
+        };
+    }
+
+    /**
+     * Düzenleme ekranında bir ürünün satırları tek satır olarak gösterilir:
+     * KDV hariç, indirim düşülmüş birim fiyat (satırlar net toplamı / adet).
+     *
+     * @param  Collection<int, OrderItem>  $items  aynı ürünün satırları
+     */
+    public static function editableUnitPrice(Collection $items): BigDecimal
+    {
+        $quantity = (int) $items->sum('quantity');
+        $net = Money::add(...$items->map(fn (OrderItem $i) => Money::sub($i->line_total, $i->tax_amount))->all());
+
+        return $quantity > 0 ? Money::div($net, $quantity, 4) : BigDecimal::zero();
+    }
+
+    /**
+     * Yönetici sipariş içeriğini değiştirir (satır ekle / çıkar, adet, fiyat, kargo).
+     * Değişmeyen ürünün satırları (kampanya indirimiyle) olduğu gibi kalır; değişen
+     * ürün tek satıra indirilir. Kilit altında: stok geri alınıp yeni içerikle yeniden
+     * düşülür (artan adette stok denetlenir), toplamlar ve ödeme farkı yeniden
+     * hesaplanır, cari borç kesinleşmişse ters kayıt + yeni borçla eşitlenir.
+     *
+     * @param  list<array{product_id: string, quantity: int, unit_price: string, tax_rate: string}>  $lines  KDV hariç birim fiyat
+     */
+    public function updateItems(Order $order, array $lines, BigNumber|int|string $shipping, ?string $note, bool $notify, User $causer): void
+    {
+        if ($lines === []) {
+            throw new ShopException(__('Siparişte en az bir ürün olmalı.'));
+        }
+
+        $previousTotal = null;
+
+        DB::transaction(function () use ($order, $lines, $shipping, $note, $notify, $causer, &$previousTotal) {
+            $this->lockOrder($order);
+
+            if (($blocker = $this->editBlocker($order)) !== null) {
+                throw new ShopException($blocker);
+            }
+
+            $previousTotal = $order->grand_total;
+            $order->load('items.product');
+            $groups = $order->items->groupBy('product_id');
+            $products = Product::query()->withTrashed()->whereKey(array_column($lines, 'product_id'))->get()->keyBy('id');
+            $keep = [];
+            $fresh = [];
+
+            foreach ($lines as $line) {
+                $product = $products->get($line['product_id']);
+                $group = $groups->get($line['product_id']);
+
+                if ($product === null || ($group === null && ($product->trashed() || ! $product->isActive()))) {
+                    throw new ShopException(__('Eklenen ürün bulunamadı ya da satışta değil.'));
+                }
+
+                $quantity = (int) $line['quantity'];
+                $unit = Money::round($line['unit_price'], 4);
+                $rate = Money::round($line['tax_rate']);
+
+                // Değişmeyen ürün: satırları (kampanya indirimi, hediye) korunur.
+                if ($group !== null
+                    && (int) $group->sum('quantity') === $quantity
+                    && self::editableUnitPrice($group)->isEqualTo($unit)
+                    && $group->every(fn (OrderItem $i) => Money::decimal($i->tax_rate)->isEqualTo($rate))) {
+                    array_push($keep, ...$group->pluck('id')->all());
+
+                    continue;
+                }
+
+                $fresh[] = ['product' => $product, 'quantity' => $quantity, 'unit' => $unit, 'rate' => $rate];
+            }
+
+            $changed = $fresh !== [] || count($keep) !== $order->items->count()
+                || ! Money::decimal($order->shipping_total)->isEqualTo(Money::round($shipping));
+
+            if (! $changed) {
+                throw new ShopException(__('Siparişte değişiklik yok.'));
+            }
+
+            $oldQuantities = $order->items->groupBy('product_id')->map(fn ($items) => (int) $items->sum('quantity'));
+            $restock = $order->stock_deducted;
+
+            if ($restock) {
+                // Stok eski içerikle geri alınır, yeni içerikle yeniden düşülür (satış sayısı nötr kalır).
+                $this->stock->restoreForOrder($order, $causer);
+
+                foreach ($order->items as $item) {
+                    if ($item->product?->track_stock && $item->product->sales_count >= $item->quantity) {
+                        $item->product->decrement('sales_count', $item->quantity);
+                    }
+                }
+            }
+
+            $order->items()->whereKeyNot($keep)->delete();
+
+            foreach ($fresh as $line) {
+                $row = Money::line($line['unit'], $line['quantity'], $line['rate']);
+
+                $order->items()->create([
+                    'product_id' => $line['product']->id,
+                    'sku' => $line['product']->sku,
+                    'name' => $line['product']->name,
+                    'quantity' => $line['quantity'],
+                    'unit_price' => $line['unit'],
+                    'discount_amount' => 0,
+                    'tax_rate' => $line['rate'],
+                    'tax_amount' => $row['tax'],
+                    'line_total' => $row['gross'],
+                ]);
+            }
+
+            $order->unsetRelation('items');
+            $items = $order->items()->get();
+
+            // Artan adet stokla denetlenir (ön siparişe açık / stok takipsiz ürün hariç).
+            $increased = $items->groupBy('product_id')
+                ->map(fn ($rows) => (int) $rows->sum('quantity'))
+                ->filter(fn (int $quantity, string $productId) => $quantity > ($oldQuantities[$productId] ?? 0));
+
+            if ($restock && $increased->isNotEmpty()) {
+                $this->lockAndCheckStock($increased->map(fn (int $quantity, string $productId) => [
+                    'product' => $products->get($productId),
+                    'quantity' => $quantity,
+                ])->values());
+            }
+
+            $subtotal = Money::add(...$items->map(fn (OrderItem $i) => Money::sub($i->line_total, $i->tax_amount))->all());
+            $tax = Money::add(...$items->pluck('tax_amount')->all());
+            $shippingTotal = Money::round($shipping);
+
+            $order->forceFill([
+                'subtotal' => $subtotal,
+                'tax_total' => $tax,
+                'discount_total' => Money::add(...$items->pluck('discount_amount')->all()),
+                'shipping_total' => $shippingTotal,
+                'payment_adjustment' => 0,
+                'payment_adjustment_label' => null,
+                'grand_total' => Money::add($subtotal, $tax, $shippingTotal),
+            ])->save();
+
+            $gateway = $this->payments->get($order->payment_method);
+
+            if ($gateway !== null) {
+                $currency = $this->currencies->find($order->currency_code) ?? $this->currencies->base();
+                $this->applyPaymentAdjustment($order, $gateway, $order->user, $currency);
+            }
+
+            if ($restock) {
+                $order->forceFill(['stock_deducted' => false]);
+                $order->unsetRelation('items');
+                $this->stock->deductForOrder($order);
+            }
+
+            $this->resyncOrderDebit($order, $causer);
+
+            $order->histories()->create([
+                'status' => $order->status,
+                'note' => Str::limit(trim(__('Sipariş içeriği düzenlendi (toplam :old → :new).', [
+                    'old' => Money::formatIn($previousTotal, $order->currency_code),
+                    'new' => Money::formatIn($order->grand_total, $order->currency_code),
+                ]).' '.($note ?? '')), 250),
+                'notify_customer' => $notify,
+                'user_id' => $causer->id,
+            ]);
+        });
+
+        OrderUpdatedEvent::dispatch($order->fresh(), $causer, Money::decimal($previousTotal), $notify, $note);
+    }
+
+    /**
+     * Düzenlenen siparişin kesinleşmiş cari borcu yeni tutarla yazılır: eski borç
+     * ters kayıtla kapanır, yenisi aynı vadeyle açılır. Vadeli siparişte tutar
+     * artıyorsa kredi kuralları yeniden uygulanır ("engelle" ise düzenleme durur).
+     */
+    private function resyncOrderDebit(Order $order, User $causer): void
+    {
+        $debit = $this->ledger->effectiveFor($order, TransactionType::Order);
+
+        if ($debit === null) {
+            return;
+        }
+
+        $amount = $this->ledger->orderAmount($order, $order->grand_total);
+
+        if ($order->payment_method === OnAccountGateway::KEY && $amount->isGreaterThan(Money::decimal($debit->amount))) {
+            $account = Account::query()->with('dealerGroup')->lockForUpdate()->findOrFail($order->account_id);
+            $decision = app(CreditService::class)->decide($account, $amount, $order, locking: true);
+
+            if ($decision['action'] === LimitAction::Block) {
+                throw new ShopException(__('Sipariş bu tutarla kaydedilemiyor: :reason.', ['reason' => $decision['reason']]));
+            }
+        }
+
+        $this->ledger->reverse($debit, $causer, __('Sipariş :number düzenlendi', ['number' => $order->number]));
+        $this->ledger->recordOrder($order);
     }
 
     /**

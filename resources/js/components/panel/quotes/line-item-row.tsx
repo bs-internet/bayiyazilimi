@@ -29,7 +29,8 @@ export function LineItemRow({
     line: Line;
     index: number;
     editable: boolean;
-    units: ShopOption[];
+    /** Verilmezse birim alanı gösterilmez (ör. sipariş satırı). */
+    units?: ShopOption[];
     money: (value: DecimalInput) => string;
     fieldErrors: Record<string, string | undefined>;
     onChange: (productId: string, field: LineField, value: string) => void;
@@ -104,31 +105,36 @@ export function LineItemRow({
                     />
                     <InputError message={fieldErrors[`items.${i}.quantity`]} />
                 </Field>
-                <Field>
-                    <FieldLabel className="text-xs text-muted-foreground">
-                        {t('Birim')}
-                    </FieldLabel>
-                    <SearchSelect
-                        options={
-                            line.unit &&
-                            !units.some((u) => u.value === line.unit)
-                                ? [
-                                      ...units,
-                                      { value: line.unit, label: line.unit },
-                                  ]
-                                : units
-                        }
-                        value={line.unit ?? ''}
-                        onChange={(value) =>
-                            updateLine(line.product_id, {
-                                unit: value || null,
-                            })
-                        }
-                        placeholder={t('Birim')}
-                        searchable
-                        disabled={!editable}
-                    />
-                </Field>
+                {units ? (
+                    <Field>
+                        <FieldLabel className="text-xs text-muted-foreground">
+                            {t('Birim')}
+                        </FieldLabel>
+                        <SearchSelect
+                            options={
+                                line.unit &&
+                                !units.some((u) => u.value === line.unit)
+                                    ? [
+                                          ...units,
+                                          {
+                                              value: line.unit,
+                                              label: line.unit,
+                                          },
+                                      ]
+                                    : units
+                            }
+                            value={line.unit ?? ''}
+                            onChange={(value) =>
+                                updateLine(line.product_id, {
+                                    unit: value || null,
+                                })
+                            }
+                            placeholder={t('Birim')}
+                            searchable
+                            disabled={!editable}
+                        />
+                    </Field>
+                ) : null}
                 <Field>
                     <FieldLabel className="text-xs text-muted-foreground">
                         {t("KDV'siz fiyat")}

@@ -173,7 +173,9 @@ abstract class HostedCardGateway extends BaseGateway implements AcceptsBalancePa
             $payment->forceFill(['payload' => [...($payment->payload ?? []), ...$payload]])->save();
             $order = $payment->order_id !== null ? Order::query()->withoutGlobalScopes()->find($payment->order_id) : null;
 
-            if ($order !== null && $order->status === OrderStatus::Pending) {
+            // Sipariş yalnız kendi ödeme yöntemindeki ödeme başarısız olunca kapanır; ödeme
+            // bağlantısıyla (başka yöntemle) denenen kart ödemesinin başarısızlığı siparişe dokunmaz.
+            if ($order !== null && $order->status === OrderStatus::Pending && $order->payment_method === $payment->method) {
                 app(OrderService::class)->markPaymentFailed($order, $reason);
 
                 return;

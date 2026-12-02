@@ -4,22 +4,31 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Panel\Shop;
 
+use App\Enums\Shop\CollectionType;
 use App\Enums\Shop\OrderStatus;
 use App\Enums\Shop\PaymentStatus;
 use App\Enums\Shop\RefundStatus;
+use App\Enums\Status;
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Panel\Shop\Concerns\BuildsShopOptions;
 use App\Http\Resources\PaginatedResource;
 use App\Http\Resources\Panel\Shop\OrderResource;
 use App\Models\Carrier;
+use App\Models\Category;
 use App\Models\Currency;
 use App\Models\LocationStock;
 use App\Models\Order;
 use App\Models\OrderHistory;
+use App\Models\OrderItem;
 use App\Models\Payment;
 use App\Models\PaymentRefund;
+use App\Models\Product;
 use App\Models\StockLot;
 use App\Models\Warehouse;
 use App\Models\WarehouseLocation;
+use App\Services\Api\ApiOrderService;
+use App\Services\Shop\CurrencyManager;
+use App\Services\Shop\OrderPaymentLinkService;
 use App\Services\Shop\OrderService;
 use App\Services\Shop\PaymentRefundService;
 use App\Services\Shop\PickListBuilder;
@@ -31,6 +40,7 @@ use App\Support\Payments\PaymentRegistry;
 use App\Support\Payments\RefundsPayments;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -41,6 +51,8 @@ use Inertia\Response;
 
 class OrderController extends Controller
 {
+    use BuildsShopOptions;
+
     public function index(Request $request): Response
     {
         $filters = $request->only(['q', 'status', 'payment_status', 'payment_method', 'from', 'to', 'account', 'invoice']);
@@ -241,7 +253,171 @@ class OrderController extends Controller
             // Eklentilerin sipariş ekranı verisi (ör. muhasebe aktarım durumu), eklenti
             // anahtarına göre; `orders.show.sidebar` yuvasındaki bileşenleri okur.
             'extensions' => (object) hooks()->apply('panel.orders.show.extensions', [], order: $order),
+            'manage' => $this->manageProps($order),
         ]);
+    }
+
+    /**
+     * Bayi siparişinde düzenleme / tahsilat / ödeme bağlantısı için ekran verisi
+     * (bayi olmayan siparişte null). Tutarlar ana para birimindedir.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function manageProps(Order $order): ?array
+    {
+        if ($order->account === null || ! $order->account->isDealer()) {
+            return null;
+        }
+
+        $links = app(OrderPaymentLinkService::class);
+        $payable = $links->payableAmount($order);
+
+        return [
+            'account_id' => $order->account_id,
+            'edit_blocker' => app(OrderService::class)->editBlocker($order),
+            'currency' => Money::baseCode(),
+            'payable' => $payable !== null ? (string) $payable : null,
+            'payable_formatted' => $payable !== null ? Money::format($payable) : null,
+            // Ödeme bekleyen sipariş tahsilatla onaylanır (Hazırlanıyor); onay bekleyen vadeli sipariş önce onaylanmalı.
+            'confirms_on_collect' => $order->status === OrderStatus::Pending,
+            'card_link' => $payable !== null && $links->gateways($order->user, $payable) !== [],
+            'collection_types' => CollectionType::options(),
+        ];
+    }
+
+    /**
+     * Sipariş içeriğini düzenleme ekranı: aynı ürünün satırları tek satırda,
+     * KDV hariç ve indirim düşülmüş birim fiyatla gösterilir.
+     */
+    public function edit(Order $order, OrderService $orders): Response|RedirectResponse
+    {
+        if (($blocker = $orders->editBlocker($order)) !== null) {
+            return to_route('panel.shop.orders.show', $order->id)->with('toast', ['type' => 'warning', 'message' => $blocker]);
+        }
+
+        $order->load(['items.product.images', 'account:id,title,type']);
+
+        return Inertia::render('panel/shop/orders/edit', [
+            'order' => [
+                'id' => $order->id,
+                'number' => $order->number,
+                'status' => $order->status->value,
+                'status_label' => $order->status->label(),
+                'customer' => $order->account->title ?? $order->customer_name,
+                'currency_code' => $order->currency_code,
+                'grand_total_formatted' => Money::formatIn($order->grand_total, $order->currency_code),
+                'shipping_total' => (string) Money::decimal($order->shipping_total),
+                'payment_method_label' => $order->paymentMethodLabel(),
+                'payment_adjustment_label' => $order->payment_adjustment_label,
+                'has_debit' => $order->status === OrderStatus::Processing,
+                'items' => $order->items->groupBy('product_id')->map(function (Collection $items) {
+                    /** @var OrderItem $first */
+                    $first = $items->first();
+
+                    return [
+                        'product_id' => $first->product_id,
+                        'sku' => $first->sku,
+                        'name' => $first->name,
+                        'unit' => $first->product?->unit,
+                        'image' => $first->product?->coverUrl(400),
+                        'tax_rate' => (string) Money::decimal($first->tax_rate),
+                        'quantity' => (int) $items->sum('quantity'),
+                        'unit_price' => (string) OrderService::editableUnitPrice($items),
+                        'list_price' => null,
+                        'stock' => $first->product !== null ? (int) $first->product->stock : null,
+                        'campaign' => $items->pluck('campaign')->filter()->first(),
+                    ];
+                })->values()->all(),
+            ],
+            'categories' => $this->categoryOptions(),
+            'brands' => $this->brandOptions(),
+        ]);
+    }
+
+    /**
+     * Düzenleme ekranının ürün araması: bayinin fiyatı (KDV hariç, siparişin para biriminde).
+     */
+    public function products(Request $request, Order $order, CurrencyManager $currencies): JsonResponse
+    {
+        $order->loadMissing('account.dealerGroup');
+        $target = $currencies->find($order->currency_code) ?? $currencies->base();
+        $categoryIds = null;
+
+        if ($categoryId = $request->string('category_id')->toString()) {
+            $category = Category::query()->find($categoryId);
+            $categoryIds = $category ? [$category->id, ...$category->descendantIds()] : [];
+        }
+
+        $items = Product::query()
+            ->with(['currency', 'images'])
+            ->where('status', Status::Active->value)
+            ->search($request->string('q')->toString())
+            ->when($categoryIds !== null, fn ($q) => $q->whereIn('category_id', $categoryIds))
+            ->when($request->string('brand_id')->toString(), fn ($q, $brand) => $q->where('brand_id', $brand))
+            ->orderBy('name')
+            ->limit(40)
+            ->get()
+            ->map(fn (Product $p) => [
+                'id' => $p->id,
+                'sku' => $p->sku,
+                'name' => $p->name,
+                'unit' => $p->unit,
+                'image' => $p->coverUrl(400),
+                'tax_rate' => Money::decimal($p->tax_rate),
+                'price' => Money::round($currencies->convert(
+                    $order->account !== null ? ApiOrderService::dealerNet($p, $order->account) : $p->price,
+                    $p->currency,
+                    $target,
+                ), 4),
+                'stock' => (int) $p->stock,
+            ])
+            ->all();
+
+        return response()->json(['data' => $items]);
+    }
+
+    public function update(Request $request, Order $order, OrderService $orders): RedirectResponse
+    {
+        $data = $request->validate([
+            'items' => ['required', 'array', 'min:1', 'max:200'],
+            'items.*.product_id' => ['required', 'uuid', 'distinct'],
+            'items.*.quantity' => ['required', 'integer', 'min:1', 'max:1000000'],
+            'items.*.unit_price' => ['required', 'numeric', 'min:0', 'max:999999999'],
+            'items.*.tax_rate' => ['required', 'numeric', 'min:0', 'max:100'],
+            'shipping_total' => ['required', 'numeric', 'min:0', 'max:999999999'],
+            'note' => ['nullable', 'string', 'max:200'],
+            'notify' => ['boolean'],
+        ], [], [
+            'items' => __('ürünler'), 'items.*.quantity' => __('miktar'), 'items.*.unit_price' => __('birim fiyat'),
+            'items.*.tax_rate' => __('KDV oranı'), 'shipping_total' => __('kargo'), 'note' => __('not'),
+        ]);
+
+        $orders->updateItems(
+            $order,
+            array_map(fn (array $line) => [
+                'product_id' => (string) $line['product_id'],
+                'quantity' => (int) $line['quantity'],
+                'unit_price' => (string) $line['unit_price'],
+                'tax_rate' => (string) $line['tax_rate'],
+            ], array_values($data['items'])),
+            (string) $data['shipping_total'],
+            filled($data['note'] ?? null) ? (string) $data['note'] : null,
+            (bool) ($data['notify'] ?? false),
+            $request->user(),
+        );
+
+        return to_route('panel.shop.orders.show', $order->id)
+            ->with('toast', ['type' => 'success', 'message' => __(':number siparişi güncellendi.', ['number' => $order->number])]);
+    }
+
+    /**
+     * Bayiye kartla ödeme bağlantısı (e-posta): bayi kendi panelinde siparişten öder.
+     */
+    public function paymentLink(Request $request, Order $order, OrderPaymentLinkService $links): RedirectResponse
+    {
+        $links->send($order, $request->user());
+
+        return back()->with('toast', ['type' => 'success', 'message' => __('Ödeme bağlantısı :email adresine gönderildi.', ['email' => $order->email])]);
     }
 
     public function status(Request $request, Order $order, OrderService $service): RedirectResponse

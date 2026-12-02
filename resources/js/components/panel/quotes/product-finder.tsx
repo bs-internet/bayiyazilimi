@@ -21,6 +21,7 @@ export function ProductFinder({
     money,
     selected,
     onAdd,
+    searchUrl,
 }: {
     categories: SearchSelectOption[];
     brands: SearchSelectOption[];
@@ -28,6 +29,8 @@ export function ProductFinder({
     money: (value: DecimalInput) => string;
     selected: Set<string>;
     onAdd: (product: PickerProduct) => void;
+    /** Arama adresi (verilmezse teklif ürün araması); sorgu parametreleri eklenir. */
+    searchUrl?: (query: Record<string, string>) => string;
 }) {
     const [q, setQ] = useState('');
     const [category, setCategory] = useState('');
@@ -44,20 +47,17 @@ export function ProductFinder({
         const controller = new AbortController();
         const timer = setTimeout(() => {
             setLoading(true);
-            fetch(
-                productsRoute.url({
-                    query: {
-                        q: q.trim(),
-                        category_id: category,
-                        brand_id: brand,
-                        currency,
-                    },
-                }),
-                {
-                    signal: controller.signal,
-                    headers: { Accept: 'application/json' },
-                },
-            )
+            const query = {
+                q: q.trim(),
+                category_id: category,
+                brand_id: brand,
+                currency,
+            };
+
+            fetch(searchUrl ? searchUrl(query) : productsRoute.url({ query }), {
+                signal: controller.signal,
+                headers: { Accept: 'application/json' },
+            })
                 .then((r) => (r.ok ? r.json() : { data: [] }))
                 .then((json: { data: PickerProduct[] }) =>
                     setResults(json.data),
@@ -70,7 +70,7 @@ export function ProductFinder({
             clearTimeout(timer);
             controller.abort();
         };
-    }, [q, category, brand, currency, active]);
+    }, [q, category, brand, currency, active, searchUrl]);
 
     const shown = active ? results : [];
 

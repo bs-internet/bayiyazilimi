@@ -27,6 +27,8 @@ Route::prefix('shop')->name('shop.')->group(function () {
     Route::get('orders', [OrderController::class, 'index'])->name('orders.index');
     Route::get('orders/{order}', [OrderController::class, 'show'])->name('orders.show');
     Route::post('orders/{order}/reorder', [OrderController::class, 'reorder'])->name('orders.reorder');
+    // Siparişin açık tutarını kartla öde (yöneticinin gönderdiği ödeme bağlantısı siparişe açılır).
+    Route::post('orders/{order}/pay', [OrderController::class, 'pay'])->middleware('throttle:10,1')->name('orders.pay');
 
     // Tekliflerim: görüntüle, onayla / revize iste / reddet / geri çek, onaylıyı öde.
     Route::controller(QuoteController::class)->prefix('quotes')->name('quotes.')->group(function () {

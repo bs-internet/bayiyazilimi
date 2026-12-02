@@ -9,6 +9,7 @@ use App\Events\Shop\OrderInvoicedEvent;
 use App\Events\Shop\OrderPaidEvent;
 use App\Events\Shop\OrderPlacedEvent;
 use App\Events\Shop\OrderStatusChangedEvent;
+use App\Events\Shop\OrderUpdatedEvent;
 use App\Events\Shop\QuoteRequestedEvent;
 use App\Events\Shop\ReturnRequestedEvent;
 use App\Events\Shop\StockLowEvent;
@@ -40,6 +41,14 @@ class SendWebhooks
     {
         $this->send(WebhookEvents::ORDER_STATUS_CHANGED, fn () => [
             'previous_status' => $event->previous->value,
+            'order' => self::order($event->order),
+        ]);
+    }
+
+    public function handleOrderUpdated(OrderUpdatedEvent $event): void
+    {
+        $this->send(WebhookEvents::ORDER_UPDATED, fn () => [
+            'previous_total' => (string) $event->previousTotal,
             'order' => self::order($event->order),
         ]);
     }
