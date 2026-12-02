@@ -149,7 +149,11 @@ class FortifyServiceProvider extends ServiceProvider
         RateLimiter::for('login', function (Request $request) {
             $throttleKey = Str::transliterate(Str::lower($request->input(Fortify::username())).'|'.$request->ip());
 
-            return Limit::perMinute(5)->by($throttleKey);
+            // E-posta + IP dakikada 5; ayrıca hesap başına (çok IP'den dağıtık deneme) saatte 30.
+            return [
+                Limit::perMinute(5)->by($throttleKey),
+                Limit::perHour(30)->by('account:'.Str::transliterate(Str::lower((string) $request->input(Fortify::username())))),
+            ];
         });
 
         // Spam kayıt koruması: IP başına dakikada 5 deneme.

@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Models\WebhookDelivery;
 use App\Models\WebhookEndpoint;
 use App\Support\BayiYazilimi;
+use App\Support\Security\PublicUrl;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -118,20 +119,30 @@ final class WebhookService
             throw new ShopException(__('Webhook adresi https:// ile başlayan geçerli bir adres olmalı.'));
         }
 
-        if (app()->environment('local', 'testing')) {
+        if (! self::checksAddresses()) {
             return;
         }
 
-        $addresses = filter_var($host, FILTER_VALIDATE_IP) !== false ? [$host] : (gethostbynamel($host) ?: []);
-
-        if ($addresses === []) {
-            throw new ShopException(__('Webhook adresinin sunucusu bulunamadı.'));
+        if (PublicUrl::resolve($url) === null) {
+            throw new ShopException(__('Webhook adresi herkese açık bir sunucuya gitmeli (adres çözülemedi ya da iç ağı gösteriyor).'));
         }
+    }
 
-        foreach ($addresses as $address) {
-            if (filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
-                throw new ShopException(__('Webhook adresi herkese açık bir sunucuya gitmeli.'));
-            }
-        }
+    /**
+     * Gönderim anındaki istek seçenekleri: adres yeniden denetlenir ve bağlantı denetlenen
+     * IP'ye sabitlenir (kayıttan sonra DNS iç ağa çevrilmiş olabilir). Adres artık açık
+     * değilse null.
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function deliveryOptions(string $url): ?array
+    {
+        return self::checksAddresses() ? PublicUrl::pinnedOptions($url) : [];
+    }
+
+    /** Yerel geliştirmede ve testte iç adresler serbest. */
+    private static function checksAddresses(): bool
+    {
+        return ! app()->environment('local', 'testing');
     }
 }

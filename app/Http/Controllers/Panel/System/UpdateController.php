@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Panel\System;
 
 use App\Events\Panel\System\SystemUpdatedEvent;
 use App\Http\Controllers\Controller;
+use App\Services\Panel\Settings\Roles\RoleService;
 use App\Services\System\UpdateService;
 use App\Support\BayiYazilimi;
 use Illuminate\Http\RedirectResponse;
@@ -21,6 +22,9 @@ class UpdateController extends Controller
 {
     public function store(Request $request, UpdateService $update): RedirectResponse
     {
+        // Yetki adı rolle verilebilse de güncellemeyi yalnız Super Admin tamamlar (uyarıyı da yalnız o görür).
+        abort_unless($request->user()?->hasRole(RoleService::SUPER_ADMIN) === true, 403);
+
         @set_time_limit(0);
 
         try {

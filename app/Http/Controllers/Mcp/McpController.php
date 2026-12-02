@@ -27,6 +27,9 @@ class McpController extends Controller
 {
     public const PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 
+    /** Tek HTTP isteğindeki en çok JSON-RPC iletisi. */
+    public const MAX_BATCH = 20;
+
     /** Yazan araçlarda tekrar anahtarı argümanı (API'ye Idempotency-Key başlığı olarak gider). */
     public const IDEMPOTENCY_ARGUMENT = 'idempotency_key';
 
@@ -44,6 +47,12 @@ class McpController extends Controller
         }
 
         $batch = array_is_list($payload);
+
+        // Toplu istek hız sınırını tek istekte aşmasın.
+        if ($batch && count($payload) > self::MAX_BATCH) {
+            return response()->json(self::error(null, -32600, 'Batch too large (max '.self::MAX_BATCH.')'), 400);
+        }
+
         $responses = [];
 
         foreach ($batch ? $payload : [$payload] as $message) {

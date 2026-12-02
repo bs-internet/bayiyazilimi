@@ -38,6 +38,11 @@ test('after new files the super admin sees the update banner and completes it fr
     $this->actingAs($other)->get(route('panel.dashboard'))
         ->assertInertia(fn (Assert $page) => $page->where('systemUpdate', false));
 
+    // Yetki adı role verilmiş olsa da güncellemeyi yalnız Super Admin tamamlar.
+    $other->givePermissionTo('panel.system.update');
+    $this->flushSession();
+    $this->actingAs($other)->post(route('panel.system.update'))->assertForbidden();
+
     $this->flushSession();
     $this->actingAs($this->admin)->post(route('panel.system.update'))
         ->assertRedirect()
@@ -45,6 +50,19 @@ test('after new files the super admin sees the update banner and completes it fr
 
     expect(app(UpdateService::class)->installedVersion())->toBe(BayiYazilimi::VERSION)
         ->and(Activity::query()->where('log_name', 'panel.system')->exists())->toBeTrue();
+});
+
+test('a second update is refused while one is running', function () {
+    $lock = fopen(storage_path('framework/bayi-update.lock'), 'c');
+    flock($lock, LOCK_EX);
+
+    try {
+        expect(fn () => app(UpdateService::class)->run(fn () => null, backup: false))
+            ->toThrow(RuntimeException::class, 'Başka bir güncelleme');
+    } finally {
+        flock($lock, LOCK_UN);
+        fclose($lock);
+    }
 });
 
 test('bayi:update completes the update from the command line', function () {

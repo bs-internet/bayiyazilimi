@@ -6,6 +6,7 @@ namespace App\Services\Panel\Settings\ApiTokens;
 
 use App\Events\Panel\Settings\ApiTokens\ApiTokenCreatedEvent;
 use App\Events\Panel\Settings\ApiTokens\ApiTokenRevokedEvent;
+use App\Exceptions\Shop\ShopException;
 use App\Models\PersonalAccessToken;
 use App\Models\User;
 use App\Support\Api\ApiAbilities;
@@ -20,6 +21,9 @@ use Illuminate\Database\Eloquent\Collection;
  */
 class ApiTokenService
 {
+    /** Bir bayinin aynı anda geçerli asistan anahtarı sayısı. */
+    public const DEALER_MAX_TOKENS = 10;
+
     /**
      * Tüm yöneticilerin anahtarları (sahibiyle), en yeni önce.
      *
@@ -62,6 +66,16 @@ class ApiTokenService
      */
     public function createForDealer(User $owner, string $name, array $abilities): array
     {
+        $active = PersonalAccessToken::query()
+            ->where('tokenable_type', $owner->getMorphClass())
+            ->where('tokenable_id', $owner->getKey())
+            ->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()))
+            ->count();
+
+        if ($active >= self::DEALER_MAX_TOKENS) {
+            throw new ShopException(__('En çok :count asistan anahtarı açılabilir; kullanmadığınız bir anahtarı silin.', ['count' => self::DEALER_MAX_TOKENS]));
+        }
+
         $abilities = array_values(array_intersect(DealerApiAbilities::keys(), $abilities));
         $result = $owner->createToken($name, $abilities, now()->addYear()->endOfDay());
 

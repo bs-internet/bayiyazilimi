@@ -22,6 +22,7 @@ use App\Models\Warehouse;
 use App\Services\Support\ImageOptimizer;
 use App\Support\HtmlSanitizer;
 use App\Support\Money;
+use App\Support\Security\PublicUrl;
 use Brick\Math\BigDecimal;
 use DateTimeInterface;
 use Illuminate\Support\Facades\DB;
@@ -544,20 +545,36 @@ class ProductImporter
      */
     private function download(string $url): ?string
     {
-        if (! $this->isPublicUrl($url)) {
+        // Çözülemeyen ad da reddedilir; bağlantı denetlenen IP'ye sabitlenir (DNS yeniden bağlama).
+        $pinned = PublicUrl::pinnedOptions($url);
+
+        if ($pinned === null) {
             return null;
         }
 
         try {
-            $response = Http::timeout(20)->withOptions(['allow_redirects' => [
-                'max' => 3,
-                'protocols' => ['http', 'https'],
-                'on_redirect' => function ($request, $response, $uri): void {
-                    if (! $this->isPublicUrl((string) $uri)) {
-                        throw new RuntimeException('İç ağ adresine yönlendirme.');
+            $response = Http::timeout(20)->withOptions([...$pinned,
+                'allow_redirects' => [
+                    'max' => 3,
+                    'protocols' => ['http', 'https'],
+                    'on_redirect' => function ($request, $response, $uri): void {
+                        if (! PublicUrl::isPublic((string) $uri)) {
+                            throw new RuntimeException('İç ağ adresine yönlendirme.');
+                        }
+                    },
+                ],
+                // Boyut sınırı indirirken uygulanır: büyük dosya belleğe alınmadan kesilir.
+                'on_headers' => function ($response): void {
+                    if ((int) $response->getHeaderLine('Content-Length') > self::MAX_IMAGE_BYTES) {
+                        throw new RuntimeException('Görsel çok büyük.');
                     }
                 },
-            ]])->get($url);
+                'progress' => function ($total, $downloaded): void {
+                    if ($downloaded > self::MAX_IMAGE_BYTES) {
+                        throw new RuntimeException('Görsel çok büyük.');
+                    }
+                },
+            ])->get($url);
 
             if (! $response->successful() || strlen($response->body()) > self::MAX_IMAGE_BYTES) {
                 return null;
@@ -567,20 +584,6 @@ class ProductImporter
         } catch (Throwable) {
             return null;
         }
-    }
-
-    private function isPublicUrl(string $url): bool
-    {
-        $host = trim((string) parse_url($url, PHP_URL_HOST), '[]');
-        $addresses = filter_var($host, FILTER_VALIDATE_IP) !== false ? [$host] : (gethostbynamel($host) ?: []);
-
-        foreach ($addresses as $address) {
-            if (filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
-                return false;
-            }
-        }
-
-        return $host !== '';
     }
 
     private function mime(string $extension): string

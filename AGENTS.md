@@ -456,8 +456,15 @@ alanlar yalnız `Storefront::enabled()` iken görünür ve kapalıyken değerler
 - **Proxy:** `BAYIYAZILIMI_TRUSTED_PROXIES` (IP / CIDR listesi ya da `*`).
 - **Şifre sıfırlama** kayıtlı olmayan e-postada da aynı yanıtı verir (hesap var mı sızmaz);
   giriş, kayıt, şifre sıfırlama uçları hız sınırlıdır.
-- **Dışarıdan dosya indirme** (ör. ürün görseli aktarımı) yalnız herkese açık adreslere,
-  boyut sınırıyla yapılır.
+- **Dışarıya istek** (webhook gönderimi, ürün görseli aktarımı) [PublicUrl](app/Support/Security/PublicUrl.php)
+  ile: adın A ve AAAA kayıtlarının hepsi herkese açık olmalı (çözülemeyen ad reddedilir), bağlantı denetlenen IP'ye
+  sabitlenir (`CURLOPT_RESOLVE`); webhook adresi gönderim anında yeniden denetlenir, görsel indirirken boyut sınırı
+  akış sırasında uygulanır. Testlerde DNS'e gidilmez: `PublicUrl::fake([...])`.
+- **Hesap güvenliği uçları** (şifre onayı, 2FA açma / kapama / kodlar) `ThrottleAccountSecurity` ile kullanıcı + IP
+  başına dakikada 6; giriş ayrıca hesap başına saatte 30. Bayi en çok `ApiTokenService::DEALER_MAX_TOKENS` asistan
+  anahtarı açar; MCP toplu isteği en çok `McpController::MAX_BATCH` ileti.
+- **Güncelleme** yalnız Super Admin tarafından tamamlanır (`panel.system.update` yetkisi rolle verilse de) ve
+  `storage/framework/bayi-update.lock` dosya kilidiyle aynı anda tek çalışır.
 - **Ödeme sağlayıcısı bildirimleri** (`odeme/bildirim/*`, `odeme/donus/*`) CSRF dışıdır; imzayı
   ve tutarı sürücü doğrular.
 

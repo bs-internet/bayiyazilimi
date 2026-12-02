@@ -10,6 +10,7 @@ use App\Models\Warehouse;
 use App\Services\Shop\ProductExporter;
 use App\Services\Shop\ProductImporter;
 use App\Services\Shop\ProductSheet;
+use App\Support\Security\PublicUrl;
 use App\Support\SpreadsheetRow;
 use Database\Seeders\ShopSeeder;
 use Illuminate\Http\UploadedFile;
@@ -187,6 +188,7 @@ it('rejects files that are not in the template format', function () {
 
 it('downloads images from the image columns only when asked', function () {
     Storage::fake('public');
+    PublicUrl::fake(['ornek.test' => '93.184.216.34']);
     Http::fake(['ornek.test/*' => Http::response(base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='), 200)]);
 
     $path = productSheet([
@@ -207,6 +209,7 @@ it('downloads images from the image columns only when asked', function () {
 
 it('does not fetch internal addresses or keep non-image responses', function () {
     Storage::fake('public');
+    PublicUrl::fake(['ornek.test' => '93.184.216.34']);
     Http::fake(['ornek.test/*' => Http::response('<html>iç servis</html>', 200), '*' => Http::response('gizli', 200)]);
 
     $path = productSheet([

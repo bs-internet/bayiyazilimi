@@ -45,7 +45,7 @@ class CspReportController extends Controller
 
         Log::warning('CSP ihlali', array_filter([
             'page' => $this->uri($report['document-uri'] ?? null),
-            'directive' => $report['effective-directive'] ?? $report['violated-directive'] ?? null,
+            'directive' => mb_substr((string) ($report['effective-directive'] ?? $report['violated-directive'] ?? ''), 0, 80),
             'blocked' => $blocked,
             'source' => $source,
             'line' => $report['line-number'] ?? null,

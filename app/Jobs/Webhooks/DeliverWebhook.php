@@ -12,6 +12,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Throwable;
 
@@ -37,7 +38,14 @@ class DeliverWebhook implements ShouldQueue
     {
         $delivery = WebhookDelivery::query()->with('endpoint')->find($this->deliveryId);
 
-        if ($delivery === null || $delivery->status !== WebhookDelivery::PENDING || ! $delivery->endpoint->active) {
+        if ($delivery === null || $delivery->status !== WebhookDelivery::PENDING) {
+            return;
+        }
+
+        // Adres kapatıldıysa (elle ya da art arda hatayla) gönderim bekler durumda kalmaz.
+        if (! $delivery->endpoint->active) {
+            $delivery->forceFill(['status' => WebhookDelivery::FAILED, 'error' => __('Webhook adresi kapalı.')])->save();
+
             return;
         }
 
@@ -46,8 +54,23 @@ class DeliverWebhook implements ShouldQueue
         $status = null;
         $responseBody = null;
 
+        // Adres gönderim anında yeniden denetlenir ve bağlantı denetlenen IP'ye sabitlenir.
+        $options = WebhookService::deliveryOptions($endpoint->url);
+
+        if ($options === null) {
+            $delivery->forceFill([
+                'attempts' => $delivery->attempts + 1,
+                'status' => WebhookDelivery::FAILED,
+                'error' => __('Webhook adresi artık herkese açık bir sunucuyu göstermiyor; gönderilmedi.'),
+            ])->save();
+            $this->recordOnEndpoint($endpoint, false);
+
+            return;
+        }
+
         try {
             $response = Http::withHeaders(WebhookService::headers($delivery, $body, $endpoint->secret))
+                ->withOptions($options)
                 ->withBody($body, 'application/json')
                 ->timeout(10)
                 ->withoutRedirecting()
@@ -86,14 +109,22 @@ class DeliverWebhook implements ShouldQueue
             ->update(['status' => WebhookDelivery::FAILED, 'error' => mb_substr((string) $e?->getMessage(), 0, 1000)]);
     }
 
+    /**
+     * Aynı adrese eşzamanlı gönderimler sayacı kaybetmesin: artış veritabanında yapılır.
+     */
     private function recordOnEndpoint(WebhookEndpoint $endpoint, bool $ok): void
     {
-        $failures = $ok ? 0 : $endpoint->failure_count + 1;
+        $query = WebhookEndpoint::query()->whereKey($endpoint->id);
 
-        $endpoint->forceFill([
-            'failure_count' => $failures,
-            'last_delivery_at' => now(),
-            'active' => $endpoint->active && $failures < WebhookEndpoint::DISABLE_AFTER_FAILURES,
-        ])->save();
+        if ($ok) {
+            $query->update(['failure_count' => 0, 'last_delivery_at' => now()]);
+
+            return;
+        }
+
+        $query->update(['failure_count' => DB::raw('failure_count + 1'), 'last_delivery_at' => now()]);
+        WebhookEndpoint::query()->whereKey($endpoint->id)
+            ->where('failure_count', '>=', WebhookEndpoint::DISABLE_AFTER_FAILURES)
+            ->update(['active' => false]);
     }
 }

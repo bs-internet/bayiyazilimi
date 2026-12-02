@@ -9,6 +9,7 @@ use App\Services\Panel\Settings\Modules\ModuleService;
 use App\Support\BayiYazilimi;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
+use RuntimeException;
 
 /**
  * Güncelleme sonrası adımlar: yeni dosyalar yüklendikten / `git pull` ve
@@ -86,6 +87,28 @@ final class UpdateService
      * @return list<string> yapılan adımların özetleri
      */
     public function run(callable $report, bool $backup = true): array
+    {
+        // Panel ve konsoldan aynı anda iki güncelleme çalışmasın (migrate / eklenti kurulumu iki kez).
+        // Dosya kilidi: adımlardaki önbellek temizliği kilidi silmez; süreç ölürse işletim sistemi bırakır.
+        $lock = fopen(storage_path('framework/bayi-update.lock'), 'c');
+
+        if ($lock === false || ! flock($lock, LOCK_EX | LOCK_NB)) {
+            throw new RuntimeException(__('Başka bir güncelleme şu anda çalışıyor; bitmesini bekleyin.'));
+        }
+
+        try {
+            return $this->steps($report, $backup);
+        } finally {
+            flock($lock, LOCK_UN);
+            fclose($lock);
+        }
+    }
+
+    /**
+     * @param  callable(string): void  $report
+     * @return list<string>
+     */
+    private function steps(callable $report, bool $backup): array
     {
         $done = [];
         $step = function (string $message) use ($report, &$done): void {

@@ -25,7 +25,8 @@ Route::middleware(['auth', 'verified', 'user_type:member', 'active_user', 'write
 
     Route::controller(AssistantController::class)->prefix('account/assistant')->name('account.assistant.')->group(function () {
         Route::get('/', 'index')->name('index');
-        Route::post('/', 'store')->name('store');
+        // Anahtar açma dakikada 6 ile sınırlı (sayı sınırı AssistantController'da).
+        Route::post('/', 'store')->middleware('throttle:6,1')->name('store');
         Route::delete('/{token}', 'destroy')->whereUuid('token')->name('destroy');
     });
 

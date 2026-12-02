@@ -15,6 +15,7 @@ use App\Http\Middleware\EnsureWriteAccess;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\SetSecurityHeaders;
+use App\Http\Middleware\ThrottleAccountSecurity;
 use App\Support\Install\InstallState;
 use App\Support\Modules\ModulePackageManifest;
 use App\Support\Modules\ModuleState;
@@ -96,6 +97,7 @@ $app = Application::configure(basePath: dirname(__DIR__))
             AddLinkHeadersForPreloadedAssets::using(20),
             AuthenticateSession::class,
             SetSecurityHeaders::class,
+            ThrottleAccountSecurity::class,
         ]);
 
         // Hesap kapsamı rota modeli bağlanmadan önce kurulur: /app altında başka bir
