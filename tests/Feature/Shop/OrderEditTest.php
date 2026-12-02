@@ -15,6 +15,7 @@ use App\Models\Currency;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\Product;
+use App\Models\Role;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Notifications\Shop\OrderPaymentLinkNotification;
@@ -22,6 +23,7 @@ use App\Notifications\Shop\OrderUpdatedNotification;
 use App\Services\Shop\LedgerService;
 use App\Services\Shop\OrderService;
 use App\Services\Shop\StockService;
+use App\Support\Api\ApiAbilities;
 use App\Support\Payments\HostedCardGateway;
 use App\Support\Payments\PaymentRegistry;
 use Illuminate\Support\Facades\Notification;
@@ -218,4 +220,73 @@ test('another dealer cannot pay someone else\'s order', function () {
     $this->actingAs($other)
         ->post(route('app.shop.orders.pay', $order->id), ['gateway' => 'test_card'])
         ->assertNotFound();
+});
+
+test('the api edits an order, enters a collection for it and sends the payment link like the panel', function () {
+    $order = ($this->place)(confirm: false);
+    $token = $this->admin->createToken('test', [ApiAbilities::ORDERS_WRITE, ApiAbilities::LEDGER_WRITE])->plainTextToken;
+    $api = function () use ($token) {
+        app('auth')->forgetGuards();
+
+        return $this->withToken($token);
+    };
+
+    // A'nın fiyatı korunur (100 + KDV), B'ye bayi fiyatı (100) uygulanır; kargo 10.
+    $api()->putJson(route('api.v1.orders.lines', $order->number), [
+        'lines' => [['sku' => 'ED-A', 'quantity' => 1], ['sku' => 'ED-B', 'quantity' => 1, 'unit_price' => '50']],
+        'shipping_total' => '10',
+        'note' => 'ERP düzeltmesi',
+    ])->assertOk()
+        ->assertJsonPath('data.totals.subtotal', '150.00')
+        ->assertJsonCount(2, 'data.lines');
+
+    expect($this->a->fresh()->stock)->toBe(9)->and($this->b->fresh()->stock)->toBe(4);
+
+    $api()->putJson(route('api.v1.orders.lines', $order->number), ['lines' => [['sku' => 'YOK', 'quantity' => 1]]])
+        ->assertUnprocessable();
+
+    // Tutarsız tahsilat: siparişin açık tutarı alınır, bekleyen sipariş onaylanır.
+    $api()->postJson(route('api.v1.orders.collections', $order->number), ['type' => 'bank_transfer'])
+        ->assertOk()
+        ->assertJsonPath('data.status', OrderStatus::Processing->value)
+        ->assertJsonPath('data.payment.status', PaymentStatus::Paid->value);
+
+    $api()->postJson(route('api.v1.orders.collections', $order->number), ['type' => 'cheque', 'amount' => '1'])
+        ->assertUnprocessable();
+
+    // Ödenmiş sipariş: düzenlenemez, bağlantı gönderilemez.
+    $api()->putJson(route('api.v1.orders.lines', $order->number), ['lines' => [['sku' => 'ED-A', 'quantity' => 2]]])
+        ->assertUnprocessable();
+    $api()->postJson(route('api.v1.orders.payment-link', $order->number))->assertUnprocessable();
+});
+
+test('the api payment link mails the dealer and needs the panel permission too', function () {
+    $gateway = Mockery::mock(HostedCardGateway::class)->makePartial();
+    $gateway->shouldReceive('key')->andReturn('test_card');
+    $gateway->shouldReceive('label')->andReturn('Test Kart');
+    $gateway->shouldReceive('available')->andReturn(true);
+    app(PaymentRegistry::class)->add($gateway);
+
+    $order = ($this->place)();
+
+    app('auth')->forgetGuards();
+    $this->withToken($this->admin->createToken('test', [ApiAbilities::ORDERS_WRITE])->plainTextToken)
+        ->postJson(route('api.v1.orders.payment-link', $order->number))
+        ->assertOk()
+        ->assertJsonPath('amount', '240.00');
+    Notification::assertSentOnDemand(OrderPaymentLinkNotification::class);
+
+    // Durum yetkisi olan ama düzenleme / bağlantı yetkisi olmayan yönetici.
+    $role = Role::query()->create(['name' => 'Sipariş durumu', 'guard_name' => 'web']);
+    $role->givePermissionTo('panel.shop.orders.status');
+    $limited = User::factory()->admin()->create();
+    $limited->syncRoles([$role]);
+    $token = $limited->createToken('test', [ApiAbilities::ORDERS_WRITE])->plainTextToken;
+
+    app('auth')->forgetGuards();
+    $this->withToken($token)->postJson(route('api.v1.orders.payment-link', $order->number))->assertForbidden();
+    app('auth')->forgetGuards();
+    $this->withToken($token)->putJson(route('api.v1.orders.lines', $order->number), ['lines' => [['sku' => 'ED-A', 'quantity' => 1]]])
+        ->assertForbidden();
+    expect($order->fresh()->grand_total)->toBeMoney('240.00');
 });

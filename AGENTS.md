@@ -331,7 +331,10 @@ webhook ([routes/api.php](routes/api.php), rota adları `api.v1.*`). Tanım ayr�
   `ExternalLedgerService` → `LedgerService::record` (`origin = api`, `external_ref` = ERP referansı,
   aynı referans aynı kaydı döndürür); ürün ekleme / silme → `ProductService`; kategori / marka →
   `CatalogService`; sipariş → `ApiOrderService` → `OrderService::placeExternal` (birim fiyat verilmezse
-  bayi fiyatı).
+  bayi fiyatı); sipariş düzenleme (`PUT orders/{no}/lines`) → `ApiOrderService::updateLines` →
+  `OrderService::updateItems`; ödeme bağlantısı → `OrderPaymentLinkService::send`; siparişe tahsilat
+  (`POST orders/{no}/collections`) → `CollectionService::collect`. Bu üçü anahtar yeteneğine ek olarak
+  sahibinin panel yetkisini de ister (`panel.shop.orders.update`, `…payment-link`, `panel.shop.ledger.collect`).
 - **Idempotency-Key:** yazma isteklerinde aynı anahtar 24 saat içinde ilk yanıtı döndürür
   ([EnsureIdempotency](app/Http/Middleware/Api/EnsureIdempotency.php)).
 - **Webhook'lar:** [WebhookService](app/Support/Webhooks/WebhookService.php) + `DeliverWebhook` işi (kuyruk,

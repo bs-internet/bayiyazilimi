@@ -72,6 +72,9 @@ Route::prefix('v1')->name('api.v1.')->middleware(['auth:sanctum', 'api_user', 't
         Route::get('/{order:number}', 'show')->middleware($can(ApiAbilities::ORDERS_READ))->name('show');
         Route::patch('/{order:number}/status', 'status')->middleware($can(ApiAbilities::ORDERS_WRITE))->name('status');
         Route::put('/{order:number}/invoice', 'invoice')->middleware($can(ApiAbilities::ORDERS_WRITE))->name('invoice');
+        Route::put('/{order:number}/lines', 'lines')->middleware($can(ApiAbilities::ORDERS_WRITE))->name('lines');
+        Route::post('/{order:number}/payment-link', 'paymentLink')->middleware([$can(ApiAbilities::ORDERS_WRITE), 'throttle:10,1'])->name('payment-link');
+        Route::post('/{order:number}/collections', 'collect')->middleware($can(ApiAbilities::LEDGER_WRITE))->name('collections');
     });
 
     Route::controller(AccountsController::class)->prefix('accounts')->name('accounts.')->group(function () use ($can) {

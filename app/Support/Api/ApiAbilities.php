@@ -60,7 +60,7 @@ final class ApiAbilities
             self::PRODUCTS_WRITE => __('Ürün ekleme, güncelleme, silme ve toplu fiyat'),
             self::STOCK_WRITE => __('Stok miktarı yazma'),
             self::ORDERS_READ => __('Siparişleri okuma'),
-            self::ORDERS_WRITE => __('Sipariş oluşturma, durum ve fatura bilgisi yazma'),
+            self::ORDERS_WRITE => __('Sipariş oluşturma, düzenleme, durum, fatura bilgisi ve ödeme bağlantısı'),
             self::ACCOUNTS_READ => __('Cari hesapları okuma'),
             self::LEDGER_WRITE => __('Cari hareket yazma (tahsilat, dekont)'),
             self::CATALOG_WRITE => __('Kategori ve marka yazma'),
