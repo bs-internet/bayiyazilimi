@@ -160,6 +160,8 @@ it('saves credit terms on the dealer group and the dealer, and the ledger settin
         ->assertInertia(fn (Assert $page) => $page->where('user.data.effective_terms.terms', 'credit')->where('termOptions.methods', fn ($methods) => collect($methods)->pluck('value')->intersect(['bank_transfer', 'on_account'])->count() === 2));
 
     // En düşük tutar Satış Ayarları'ndadır; Cari Ayarları kaydı ona dokunmaz.
+    // Mağaza kapalı: vitrin kurulu projede mağaza müşterisi fiyat gösterimi de istenirdi.
+    hooks()->filter('shop.storefront_enabled', fn () => false, PHP_INT_MAX);
     $this->actingAs($this->admin)->put(route('panel.shop.sales-settings.update'), [
         'dealer_price_display' => 'gross', 'quote_valid_days' => '15', 'return_days' => '14',
         'min_amounts' => ['bank_transfer' => '250', 'on_account' => ''],

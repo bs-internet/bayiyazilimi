@@ -123,6 +123,9 @@ it('gives free shipping to a dealer while others still pay, and uses the dealer 
 it('uses a separate rule for storefront customers only when the storefront is on', function () {
     ShopSettings::save(['retail_shipping_payer' => 'receiver']);
 
+    // Vitrin kurulu projede de mağaza kapalıyken başlanır.
+    hooks()->filter('shop.storefront_enabled', fn () => false, PHP_INT_MAX);
+
     expect(ShippingTerms::for(null)->payer)->toBe(ShippingPayer::Buyer);
 
     hooks()->filter('shop.storefront_enabled', fn () => true, PHP_INT_MAX);
